@@ -28,21 +28,38 @@ async function getGroupAccess(userId){
  const memberships=await openCloud("/cloud/v2/groups/"+groupId+"/memberships?filter="+filter+"&maxPageSize=10");
  const membership=(memberships.groupMemberships||memberships.memberships||[])[0];
  if(!membership)return {id:groupId,name:"Random Supermarket",verified:false,isStaff:false,isManagement:false,isHrOrAbove:false,roleName:"Not a group member"};
- const rolePath=membership.role||membership.rolePath||"";
+
+ // Roblox unified groups can use role order rather than numeric rank values.
+ // Fetch every page so senior roles are not missed when a group has >20 roles.
+ const roles=[];
+ let pageToken="";
+ for(let page=0;page<20;page++){
+  const query="?maxPageSize=20"+(pageToken?"&pageToken="+encodeURIComponent(pageToken):"");
+  const data=await openCloud("/cloud/v2/groups/"+groupId+"/roles"+query);
+  roles.push(...(data.groupRoles||data.roles||[]));
+  pageToken=data.nextPageToken||"";
+  if(!pageToken)break;
+ }
+ if(!roles.length)throw new Error("Roblox returned no group roles. Check the API key's group:read permission and group access.");
+
+ const roleValue=membership.role||membership.rolePath||"";
+ const rolePath=typeof roleValue==="string"?(roleValue):(roleValue.path||"");
  const roleId=String(rolePath).split("/").pop();
- const rolesData=await openCloud("/cloud/v2/groups/"+groupId+"/roles?maxPageSize=20");
- const roles=rolesData.groupRoles||rolesData.roles||[];
- const role=roles.find(x=>String(x.id||"")===roleId||String(x.path||"").endsWith("/"+roleId));
- if(!role)throw new Error("Your group membership was found, but Roblox did not return its role. Check the API key's group:read permission.");
+ const roleIndex=roles.findIndex(x=>String(x.id||"")===roleId||String(x.path||"").endsWith("/"+roleId));
+ if(roleIndex<0)throw new Error("Your group membership was found, but its role was not present in Roblox's role list.");
+
+ const role=roles[roleIndex];
  const roleName=role.displayName||role.name||"Unknown role";
- const rank=Number(role.rank||0);
- const getRank=name=>{const x=roles.find(r=>(r.displayName||r.name||"").toLowerCase()===name.toLowerCase());return x?Number(x.rank||0):null;};
- const assistant=getRank("Store Assistant");
- const manager=getRank("Store Manager");
- const hr=getRank("Staffing Department");
- if(assistant===null)throw new Error('Could not find the exact group role "Store Assistant".');
- if(manager===null)throw new Error('Could not find the exact group role "Store Manager".');
- if(hr===null)throw new Error('Could not find the exact group role "Staffing Department".');
- return {id:groupId,name:"Random Supermarket",verified:true,isStaff:rank>=assistant,isManagement:rank>=manager,isHrOrAbove:rank>=hr,roleName,rank};
+ const findRoleIndex=name=>roles.findIndex(r=>(r.displayName||r.name||"").trim().toLowerCase()===name.toLowerCase());
+ const assistant=findRoleIndex("Store Assistant");
+ const manager=findRoleIndex("Store Manager");
+ const hr=findRoleIndex("Staffing Department");
+ if(assistant<0)throw new Error('Could not find the exact group role "Store Assistant" in the Roblox role list.');
+ if(manager<0)throw new Error('Could not find the exact group role "Store Manager" in the Roblox role list.');
+ if(hr<0)throw new Error('Could not find the exact group role "Staffing Department" in the Roblox role list.');
+
+ // Roblox returns group roles in highest-to-lowest role order.
+ const isAtOrAbove=thresholdIndex=>roleIndex<=thresholdIndex;
+ return {id:groupId,name:"Random Supermarket",verified:true,isStaff:isAtOrAbove(assistant),isManagement:isAtOrAbove(manager),isHrOrAbove:isAtOrAbove(hr),roleName,rank:Number(role.rank||0),roleOrder:roleIndex};
 }
 module.exports={crypto,OAUTH,GROUP_ID,required,b64,signed,unsign,cookie,clearCookie,cookies,encrypt,decrypt,redirectUri,roblox,openCloud,getGroupAccess};

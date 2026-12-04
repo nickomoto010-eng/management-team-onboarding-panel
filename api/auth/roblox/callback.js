@@ -1,9 +1,9 @@
-const {required,redirectUri,roblox,cookies,unsign,cookie,encrypt,clearCookie}=require("../../_lib/roblox");
+const {required,redirectUri,roblox,unsign,cookie,encrypt}=require("../../_lib/roblox");
 module.exports=async function(req,res){
  if(req.method!=="GET")return res.status(405).send("Method not allowed");
- const jar=cookies(req),flow=unsign(jar.roblox_oauth);
- clearCookie(res,"roblox_oauth");
- if(!flow||Date.now()-flow.created>10*60*1000||!req.query.state||req.query.state!==flow.state)return res.status(400).send("Roblox login expired or state validation failed. Please try again.");
+ const state=String(req.query.state||"");
+ const flow=unsign(state);
+ if(!flow||Date.now()-flow.created>10*60*1000||Date.now()<flow.created||!flow.verifier||!flow.nonce)return res.status(400).send("Roblox login expired or state validation failed. Please start a fresh login.");
  if(req.query.error)return res.status(400).send("Roblox authorization failed: "+String(req.query.error_description||req.query.error).slice(0,250));
  if(!req.query.code)return res.status(400).send("Missing authorization code.");
  try{

@@ -220,4 +220,71 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
  if(window.currentPage==="Dashboard")window.render("Dashboard");
 })();
 </script>
+
+<style>
+/* Shift Center v2 — compact, touch-friendly management workflow */
+.shift-wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr);gap:14px}
+.shift-card{background:linear-gradient(145deg,#0a2b69,#06163e);border:1px solid #176bd5;border-radius:16px;padding:16px;min-width:0;margin-bottom:12px}
+.shift-card h3{margin:0 0 12px;font-size:17px}
+.shift-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.shift-form .field{margin:0;min-width:0}
+.shift-form .wide{grid-column:1/-1}
+.shift-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.shift-record{padding:12px;border:1px solid #1b579c;background:#061b49;border-radius:12px;margin:8px 0;min-width:0}
+.shift-record-head{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.shift-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;color:#bad4ff;font-size:13px;margin-top:8px}
+.shift-meta b{color:#fff}
+.shift-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 12px}
+.shift-tabs button{border:1px solid #2866a9;background:#061b49;border-radius:20px;padding:8px 12px}
+.shift-tabs button.active{background:#087bdb;border-color:#46dfff}
+@media(max-width:760px){.shift-wrap{grid-template-columns:1fr}.shift-form{grid-template-columns:1fr}.shift-form .wide{grid-column:auto}.shift-card{padding:13px}.shift-actions .btn{flex:1 1 100%;min-height:44px}.shift-meta{grid-template-columns:1fr 1fr}}
+</style>
+<script>
+(function(){
+  state.hosted=JSON.parse(localStorage.getItem("mtp_hosted")||"[]");
+  const saveShiftState=()=>{persist();localStorage.setItem("mtp_hosted",JSON.stringify(state.hosted));};
+  const todayISO=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+  const escShift=s=>String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  const slotOptions=["8:00 AM – 10:00 AM","10:00 AM – 12:00 PM","12:00 PM – 2:00 PM","2:00 PM – 4:00 PM","4:00 PM – 6:00 PM","6:00 PM – 8:00 PM"];
+  const statusPill=s=>'<span class="pill '+(s==="Rejected"?"red":s==="Pending Approval"?"yellow":"")+'">'+escShift(s)+'</span>';
+  const recordCard=(r,hosted)=>'<article class="shift-record"><div class="shift-record-head"><b>'+escShift(r.type)+' · '+escShift(r.slot)+'</b>'+statusPill(r.status||"Pending Approval")+'</div><div class="shift-meta"><span>Date: <b>'+escShift(r.date)+'</b></span><span>Rank: <b>'+escShift(r.rank||state.rank)+'</b></span><span>Host: <b>'+escShift(r.host||r.user||state.user)+'</b></span><span>Co-Host: <b>'+escShift(r.coHost||"Not assigned")+'</b></span><span>Overseer: <b>'+escShift(r.overseer||"Not assigned")+'</b></span><span>Submitted: <b>'+escShift(r.created||r.submitted||"—")+'</b></span></div></article>';
+  window.shift=function(){
+    const mine=state.claims.filter(x=>x.user===state.user);
+    const hosted=state.hosted.filter(x=>x.host===state.user);
+    return '<div class="shift-wrap"><div>'+
+      '<section class="shift-card"><h3>🗓 Claim a Shift</h3><p class="muted">Submit a shift claim for today. A 30-minute cooldown applies between claims.</p><div class="shift-form">'+
+      '<div class="field"><label>Shift type</label><select id="shiftType"><option>Normal Shift</option><option>Recruitment Shift</option></select></div>'+
+      '<div class="field"><label>Shift date</label><input id="shiftDate" type="date" value="'+todayISO()+'" min="'+todayISO()+'" max="'+todayISO()+'"></div>'+
+      '<div class="field wide"><label>Time slot</label><select id="shiftSlot">'+slotOptions.map(x=>'<option>'+x+'</option>').join("")+'</select></div></div><div class="shift-actions"><button class="btn" onclick="claimShift()">Submit Shift Claim</button></div></section>'+
+      '<section class="shift-card"><h3>🎤 Host a Shift</h3><p class="muted">Store Assistant and above may host independently. A one-hour cooldown applies between hosted shifts.</p><div class="shift-form">'+
+      '<div class="field"><label>Shift type</label><select id="hostShiftType"><option>Normal Shift</option><option>Recruitment Shift</option></select></div>'+
+      '<div class="field"><label>Shift date</label><input id="hostShiftDate" type="date" value="'+todayISO()+'" min="'+todayISO()+'" max="'+todayISO()+'"></div>'+
+      '<div class="field wide"><label>Time slot</label><select id="hostShiftSlot">'+slotOptions.map(x=>'<option>'+x+'</option>').join("")+'</select></div>'+
+      '<div class="field"><label>Co-Host (optional)</label><input id="hostCoHost" placeholder="Roblox username"></div>'+
+      '<div class="field"><label>Overseer (optional)</label><input id="hostOverseer" placeholder="Roblox username"></div></div><div class="shift-actions"><button class="btn" onclick="submitHostedShift()">Submit Hosted Shift</button></div></section>'+
+      '</div><div><section class="shift-card"><h3>📋 My Shift Claims</h3>'+(mine.length?mine.map(r=>recordCard(r,false)).join(""):'<div class="empty">No shift claims yet.</div>')+'</section>'+
+      '<section class="shift-card"><h3>🎙 My Hosted Shifts</h3>'+(hosted.length?hosted.map(r=>recordCard(r,true)).join(""):'<div class="empty">No hosted shifts yet.</div>')+'</section>'+
+      '<section class="shift-card"><h3>Shift Rules</h3><div class="notice">• Claims are limited to today and require approval.</div><div class="notice">• Wait 30 minutes between shift claims.</div><div class="notice">• Wait one hour between hosted shifts.</div><div class="notice">• Store Assistant and above can host independently.</div><div class="notice">• Fill in the Host, Co-Host and Overseer details accurately.</div></section></div></div>';
+  };
+  window.claimShift=function(){
+    const date=document.getElementById("shiftDate")?.value,slot=document.getElementById("shiftSlot")?.value,type=document.getElementById("shiftType")?.value;
+    if(date!==todayISO())return toast("You can only claim a shift for today.");
+    const now=Date.now(),last=state.claims.find(x=>x.user===state.user&&x.createdAt);
+    if(last&&now-last.createdAt<30*60*1000)return toast("Please wait 30 minutes between shift claims.");
+    if(state.claims.some(x=>x.user===state.user&&x.date===date&&x.slot===slot))return toast("You already claimed this time slot.");
+    state.claims.unshift({user:state.user,rank:state.rank,date,slot,type,status:"Pending Approval",created:new Date().toLocaleString(),createdAt:now});
+    saveShiftState();toast("Shift claim submitted for approval.");render("Shift Center");
+  };
+  window.submitHostedShift=function(){
+    const date=document.getElementById("hostShiftDate")?.value,slot=document.getElementById("hostShiftSlot")?.value,type=document.getElementById("hostShiftType")?.value;
+    if(date!==todayISO())return toast("Hosted shifts can only be submitted for today.");
+    const now=Date.now(),last=state.hosted.find(x=>x.host===state.user&&x.createdAt);
+    if(last&&now-last.createdAt<60*60*1000)return toast("Please wait one hour between hosted shifts.");
+    if(state.hosted.some(x=>x.host===state.user&&x.date===date&&x.slot===slot))return toast("You already submitted a hosted shift for this time slot.");
+    state.hosted.unshift({host:state.user,rank:state.rank,date,slot,type,coHost:document.getElementById("hostCoHost")?.value.trim()||"",overseer:document.getElementById("hostOverseer")?.value.trim()||"",status:"Pending Approval",created:new Date().toLocaleString(),createdAt:now});
+    saveShiftState();toast("Hosted shift submitted for approval.");render("Shift Center");
+  };
+})();
+</script>
+
 </body></html>

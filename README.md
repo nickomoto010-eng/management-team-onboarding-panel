@@ -31,3 +31,7 @@ GitHub Pages is configured through the workflow in `.github/workflows/pages.yml`
 
 ## Prototype limitations
 This is a front-end prototype. User progress and demo approvals are stored in the current browser only. Real authentication, shared HR approval, database persistence, and live Roblox/Discord integrations require a backend.
+
+
+## Deployment
+GitHub Pages automatically deploys the site from the `main` branch using the workflow in `.github/workflows/pages.yml`.

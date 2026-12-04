@@ -49,4 +49,59 @@ function saveSettings(){state.user=document.getElementById("nameInput").value.tr
 function render(p="Dashboard"){window.currentPage=p;document.getElementById("heroTitle").textContent=pages[p][0];document.getElementById("heroDesc").textContent=pages[p][1];document.getElementById("userLabel").textContent=state.user;document.getElementById("rankLabel").textContent="👑 "+state.rank;document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===p));let h=p==="Dashboard"?dashboard():p==="My Quota"?myQuota():p==="Shift Center"?shift():p==="HR Dashboard"?hr():p==="Announcements"?announcements():p==="Settings"?settings():generic(p);document.getElementById("content").innerHTML=h}
 function go(p){render(p);window.scrollTo(0,0)}
 document.getElementById("nav").addEventListener("click",e=>{let b=e.target.closest("button[data-page]");if(b)go(b.dataset.page)});render();
-</script></body></html>
+</script>
+<script>
+/* Roblox-authenticated dashboard access layer.
+   The server must return group.isManagement / group.isHrOrAbove after role verification. */
+(function(){
+  const nav=document.getElementById("nav");
+  const mrButton=document.createElement("button");
+  mrButton.dataset.page="MR Dashboard";mrButton.textContent="🧭 MR Dashboard";nav.insertBefore(mrButton,nav.children[2]||null);
+  const authBar=document.createElement("div");
+  authBar.className="card";authBar.id="robloxAuthBar";
+  authBar.innerHTML='<div class="row"><div><b>Roblox account</b><small id="robloxAuthStatus">Checking sign-in…</small></div><div><button class="btn" id="robloxLogin">Sign in with Roblox</button><button class="btn secondary hidden" id="robloxLogout">Log out</button></div></div>';
+  document.getElementById("content").prepend(authBar);
+  let robloxUser=null,groupAccess=null;
+  const originalRender=render;
+  function accessPage(p){
+    if(p==="MR Dashboard" && !(groupAccess&&groupAccess.isManagement===true)){toast("MR access requires verified management rank.");return false}
+    if(p==="HR Dashboard" && !(groupAccess&&groupAccess.isHrOrAbove===true)){toast("HR Dashboard is restricted to verified HR and higher ranks.");return false}
+    return true;
+  }
+  window.render=function(p="Dashboard"){
+    if(!accessPage(p))p="Dashboard";
+    if(p==="MR Dashboard"){
+      pages[p]=["Management Team Dashboard","Your management overview, weekly responsibilities, shifts, and team activity."];
+      originalRender(p);
+      document.getElementById("content").insertAdjacentHTML("afterbegin",'<div class="stats">'+stat("👤","Verified Roblox",robloxUser?robloxUser.name:"—","Signed-in account")+stat("🏷","Group Role",groupAccess?.roleName||"Unverified","Random Supermarket")+stat("☑","Normal Quota",pct("normal")+"%","This week")+stat("🔁","Alternative Quota",pct("alt")+"%","Separate track")+'</div><div class="cols"><div>'+section("My Management Responsibilities",'<div class="notice">Complete your rank-specific weekly quota. Normal and alternative progress remain separate.</div><button class="btn" onclick="go(\'My Quota\')">Open weekly quota →</button>')+section("Shift & Team Activity",'<button class="btn secondary" onclick="go(\'Shift Center\')">Open Shift Center</button><p class="muted">Shift claims and team activity will appear here when shared database storage is connected.</p>')+'</div><div>'+section("Management Updates",'<div class="notice">Alternative quota submissions require HR approval.</div><div class="notice">Your dashboard access is based on your verified Roblox group role.</div>')+'</div></div>');
+    } else originalRender(p);
+    updateAuthBar();
+  };
+  function updateAuthBar(){
+    const status=document.getElementById("robloxAuthStatus"),login=document.getElementById("robloxLogin"),logout=document.getElementById("robloxLogout");
+    if(!status)return;
+    if(robloxUser){status.textContent=robloxUser.name+" (@"+(robloxUser.username||"unknown")+") · "+(groupAccess?.roleName||"Group role not verified");login.classList.add("hidden");logout.classList.remove("hidden")}
+    else {status.textContent="Not signed in. Sign in to verify your Roblox profile and group role.";login.classList.remove("hidden");logout.classList.add("hidden")}
+    mrButton.classList.toggle("hidden",!(groupAccess&&groupAccess.isManagement===true));
+    const hrButton=nav.querySelector('[data-page="HR Dashboard"]');
+    if(hrButton)hrButton.classList.toggle("hidden",!(groupAccess&&groupAccess.isHrOrAbove===true));
+  }
+  async function loadSession(){
+    try{
+      const response=await fetch("/api/auth/roblox/me",{credentials:"same-origin",cache:"no-store"});
+      const data=await response.json();
+      if(data.authenticated){robloxUser=data.profile;groupAccess=data.group||{};if(data.group?.roleName)state.rank=data.group.roleName;persist();document.getElementById("userLabel").textContent=data.profile.name||data.profile.username||"Roblox User";document.getElementById("rankLabel").textContent="🏷 "+(data.group?.roleName||"Group role pending")}
+      else {robloxUser=null;groupAccess=null}
+    }catch(e){robloxUser=null;groupAccess=null}
+    updateAuthBar();
+    if(new URLSearchParams(location.search).get("roblox")==="connected"){history.replaceState({},document.title,location.pathname);toast("Roblox account connected.");}
+  }
+  document.getElementById("robloxLogin").addEventListener("click",()=>location.href="/api/auth/roblox/start");
+  document.getElementById("robloxLogout").addEventListener("click",async()=>{await fetch("/api/auth/roblox/logout",{method:"POST",credentials:"same-origin"});robloxUser=null;groupAccess=null;updateAuthBar();toast("Logged out of Roblox.");go("Dashboard")});
+  nav.addEventListener("click",e=>{const b=e.target.closest("button[data-page]");if(b){if(!accessPage(b.dataset.page)){e.stopImmediatePropagation();e.preventDefault();}}},true);
+  const priorGo=go;window.go=function(p){if(!accessPage(p))return;priorGo(p)};
+  updateAuthBar();loadSession();
+})();
+</script>
+
+</body></html>

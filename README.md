@@ -5,7 +5,8 @@ A responsive, browser-based onboarding and management dashboard for Random Super
 ## Features
 - Management dashboard and navigation for quotas, team, HR, staffing, recruitment, shifts, handbooks, announcements, reports, and settings.
 - Rank-based weekly quota rules for Store Assistant, Store Manager, Store Coordinator, and Store Director.
-- Separate Normal and Alternative quota progress.
+- Normal and Alternative quota tracks are displayed together automatically.
+- Each track has independent progress; completing one never credits the other.
 - Alternative quota submissions with an HR review queue (demo-only approval controls).
 - Shift claim tracker and browser-local persistence.
 
@@ -21,7 +22,9 @@ Alternative quota rules:
 - Alternative quotas are for staff who cannot join the game or host their required shift.
 - Normal chat requirements still apply.
 - Alternative submissions require HR approval.
-- The dashboard shows normal and alternative progress separately.
+- Staff do not need to request access to view the alternative quota.
+- Completing the normal quota does not count toward alternative quota, and vice versa.
+- Alternative submissions still require HR approval.
 
 ## Run locally
 Open `index.html` in a modern browser. No build tools are required.

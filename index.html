@@ -133,7 +133,9 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
   const baseGo=window.go;
   let verifiedStaff=false, roleName="";
   function denied(){
+    const authBar=document.getElementById("robloxAuthBar");
     document.getElementById("content").innerHTML='<div class="card"><h2>🔒 Dashboard Access Restricted</h2><p>You must be a verified member of Random Supermarket with the <b>Store Assistant</b> rank or higher to access this dashboard.</p><p class="muted">Sign in with the Roblox account that holds your group rank. Accounts below Store Assistant and non-members cannot access the management panel.</p><button class="btn" onclick="document.getElementById(\'robloxLogin\')?.click()">Sign in with Roblox</button></div>';
+    if(authBar)document.getElementById("content").prepend(authBar);
     document.getElementById("heroTitle").textContent="Access Restricted";
     document.getElementById("heroDesc").textContent="Verified Store Assistant rank or higher is required.";
     nav.querySelectorAll("button[data-page]").forEach(b=>b.classList.add("hidden"));

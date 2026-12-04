@@ -1,18 +1,6 @@
-const {crypto,b64,signed,redirectUri,required}=require("../../_lib/roblox");
+const {required,redirectUri}=require("../../_lib/roblox");
 module.exports=async function(req,res){
  if(req.method!=="GET")return res.status(405).json({error:"Method not allowed"});
- try{
-  const verifier=b64(crypto.randomBytes(32));
-  const challenge=b64(crypto.createHash("sha256").update(verifier).digest());
-  const state=signed({verifier,created:Date.now(),nonce:b64(crypto.randomBytes(24))});
-  const url=new URL("https://apis.roblox.com/oauth/v1/authorize");
-  url.searchParams.set("client_id",required("ROBLOX_CLIENT_ID"));
-  url.searchParams.set("redirect_uri",redirectUri());
-  url.searchParams.set("scope","openid profile");
-  url.searchParams.set("response_type","code");
-  url.searchParams.set("state",state);
-  url.searchParams.set("code_challenge",challenge);
-  url.searchParams.set("code_challenge_method","S256");
-  res.redirect(302,url.toString());
- }catch(e){res.status(500).json({error:e.message});}
+ try{res.setHeader("Cache-Control","no-store");return res.status(200).json({clientId:required("ROBLOX_CLIENT_ID"),redirectUri:redirectUri()});}
+ catch(e){return res.status(500).json({error:e.message});}
 };

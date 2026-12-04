@@ -8,12 +8,12 @@ module.exports=async function(req,res){
  res.status(200).send(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connecting Roblox</title></head><body style="font:16px Arial;background:#06183f;color:white;padding:24px"><h2>Connecting your Roblox account…</h2><p id="status">Please keep this page open.</p><script>
 (async()=>{
  const code=${safe(code)},state=${safe(state)},oauthError=${safe(error)},clientId=${safe(clientId)},redirectUri=${safe(redirectUri)};
- const status=document.getElementById("status"),fail=m=>{status.textContent=m;sessionStorage.removeItem("mtp_oauth_state");sessionStorage.removeItem("mtp_oauth_verifier");};
+ const status=document.getElementById("status"),fail=m=>{status.textContent=m;localStorage.removeItem("mtp_oauth_state");localStorage.removeItem("mtp_oauth_verifier");};
  try{
   if(oauthError)throw new Error(oauthError);
-  const expected=sessionStorage.getItem("mtp_oauth_state"),verifier=sessionStorage.getItem("mtp_oauth_verifier");
+  const expected=localStorage.getItem("mtp_oauth_state"),verifier=localStorage.getItem("mtp_oauth_verifier");
   if(!code||!state||!expected||state!==expected||!verifier)throw new Error("Login state was lost. Return to the panel and start a fresh login.");
-  sessionStorage.removeItem("mtp_oauth_state");sessionStorage.removeItem("mtp_oauth_verifier");
+  localStorage.removeItem("mtp_oauth_state");localStorage.removeItem("mtp_oauth_verifier");
   const form=new URLSearchParams({grant_type:"authorization_code",client_id:clientId,code,redirect_uri:redirectUri,code_verifier:verifier});
   const tokenResponse=await fetch("https://apis.roblox.com/oauth/v1/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:form.toString()});
   const tokens=await tokenResponse.json();

@@ -98,7 +98,25 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
     updateAuthBar();
     if(new URLSearchParams(location.search).get("roblox")==="connected"){history.replaceState({},document.title,location.pathname);toast("Roblox account connected.");}
   }
-  document.getElementById("robloxLogin").addEventListener("click",()=>location.href="/api/auth/roblox/start");
+  document.getElementById("robloxLogin").addEventListener("click",async()=>{
+    const button=document.getElementById("robloxLogin");button.disabled=true;button.textContent="Connecting…";
+    try{
+      const cfgRes=await fetch("/api/auth/roblox/config",{cache:"no-store"});
+      const cfg=await cfgRes.json();if(!cfgRes.ok)throw new Error(cfg.error||"Could not load Roblox login settings.");
+      const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);
+      const verifier=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+      const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier));
+      const challenge=btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+      const stateBytes=new Uint8Array(24);crypto.getRandomValues(stateBytes);
+      const oauthState=Array.from(stateBytes,b=>b.toString(16).padStart(2,"0")).join("");
+      sessionStorage.setItem("mtp_oauth_state",oauthState);sessionStorage.setItem("mtp_oauth_verifier",verifier);
+      const url=new URL("https://apis.roblox.com/oauth/v1/authorize");
+      url.searchParams.set("client_id",cfg.clientId);url.searchParams.set("redirect_uri",cfg.redirectUri);
+      url.searchParams.set("scope","openid profile");url.searchParams.set("response_type","code");
+      url.searchParams.set("state",oauthState);url.searchParams.set("code_challenge",challenge);url.searchParams.set("code_challenge_method","S256");
+      location.href=url.toString();
+    }catch(e){toast(e.message);button.disabled=false;button.textContent="Sign in with Roblox";}
+  });
   document.getElementById("robloxLogout").addEventListener("click",async()=>{await fetch("/api/auth/roblox/logout",{method:"POST",credentials:"same-origin"});robloxUser=null;groupAccess=null;updateAuthBar();toast("Logged out of Roblox.");go("Dashboard")});
   nav.addEventListener("click",e=>{const b=e.target.closest("button[data-page]");if(b){if(!accessPage(b.dataset.page)){e.stopImmediatePropagation();e.preventDefault();}}},true);
   const priorGo=go;window.go=function(p){if(!accessPage(p))return;priorGo(p)};

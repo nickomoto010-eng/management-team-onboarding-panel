@@ -109,7 +109,7 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
       const challenge=btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
       const stateBytes=new Uint8Array(24);crypto.getRandomValues(stateBytes);
       const oauthState=Array.from(stateBytes,b=>b.toString(16).padStart(2,"0")).join("");
-      sessionStorage.setItem("mtp_oauth_state",oauthState);sessionStorage.setItem("mtp_oauth_verifier",verifier);
+      localStorage.setItem("mtp_oauth_state",oauthState);localStorage.setItem("mtp_oauth_verifier",verifier);
       const url=new URL("https://apis.roblox.com/oauth/v1/authorize");
       url.searchParams.set("client_id",cfg.clientId);url.searchParams.set("redirect_uri",cfg.redirectUri);
       url.searchParams.set("scope","openid profile");url.searchParams.set("response_type","code");

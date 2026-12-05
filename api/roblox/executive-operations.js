@@ -62,7 +62,7 @@ module.exports=async function(req,res){
   }
   const body=bodyObject(req.body),action=clean(body.action,40);
   if(action==="shift_claim"){
-   if(!isMr)return send(res,403,{error:"Only verified MR members can claim an MR shift."});
+   if(!isManagementMember)return send(res,403,{error:"Verified MR, HR, or Presidential membership is required to claim a shift."});
    const shiftType=clean(body.shiftType,80),shiftDate=clean(body.shiftDate,10),timeSlot=clean(body.timeSlot,80);
    const offset=Number(body.timezoneOffsetMinutes);const localNow=new Date(Date.now()-(Number.isFinite(offset)?offset:0)*60000);const today=localNow.toISOString().slice(0,10);
    if(!shiftType||shiftDate!==today||!timeSlot)return send(res,400,{error:"Choose a valid shift type, current date, and time slot."});
@@ -70,10 +70,10 @@ module.exports=async function(req,res){
    const lastClaim=(recent||[]).find(x=>x.status==="Claimed");
    if(lastClaim&&Date.now()-new Date(lastClaim.created_at).getTime()<30*60*1000)return send(res,429,{error:"Please wait 30 minutes between shift claims."});
    if((recent||[]).some(x=>x.status==="Claimed"&&x.shift_date===shiftDate&&x.time_slot===timeSlot))return send(res,409,{error:"You already claimed this shift time slot."});
-   const row={host_id:userId,host_name:userName,host_role:access.roleName,shift_type:shiftType,shift_date:shiftDate,time_slot:timeSlot,co_host:"",overseer:"",status:"Claimed",details:"MR shift claim submitted for HR oversight.",created_at:new Date().toISOString()};
+   const row={host_id:userId,host_name:userName,host_role:access.roleName,shift_type:shiftType,shift_date:shiftDate,time_slot:timeSlot,co_host:"",overseer:"",status:"Claimed",details:"Management shift claim submitted for HR oversight.",created_at:new Date().toISOString()};
    const saved=await request("management_shift_logs",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(row)});
    const item=Array.isArray(saved)?saved[0]:saved;
-   await writeLog("MR shift claimed","MR",userName,"Pending",shiftType+" · "+shiftDate+" · "+timeSlot);
+   await writeLog("Management shift claimed","Management",userName,"Pending",shiftType+" · "+shiftDate+" · "+timeSlot);
    return send(res,201,{shift:item});
   }
   if(action==="shift_role_claim"){

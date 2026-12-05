@@ -18,7 +18,7 @@ module.exports=async function(req,res){
   if(thumb.ok){
    const thumbData=await thumb.json().catch(()=>({}));
    const item=thumbData.data?.[0];
-   if(item?.state==="Completed"&&item?.imageUrl)avatarHeadshotUrl=item.imageUrl;
+   if(item?.imageUrl)avatarHeadshotUrl=item.imageUrl;
   }
  }catch(error){console.warn("Roblox avatar thumbnail lookup failed:",error.message);}
  const profile={

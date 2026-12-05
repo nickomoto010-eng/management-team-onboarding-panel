@@ -74,7 +74,7 @@ function review(i,s){state.submissions[i].status=s;persist();toast("Submission m
 function shift(){return '<div class="cols"><div>'+section("Claim a Shift",'<div class="field"><label>Shift Type</label><select id="shiftType"><option>Normal Shift</option><option>Recruitment Shift</option></select></div><div class="field"><label>Time Slot</label><select id="shiftSlot">'+["8:00 AM – 10:00 AM","10:00 AM – 12:00 PM","12:00 PM – 2:00 PM","2:00 PM – 4:00 PM","4:00 PM – 6:00 PM"].map(s=>'<option>'+s+'</option>').join("")+'</select></div><button class="btn" onclick="claimShift()">Submit Shift Claim →</button><p class="muted">Claims are saved locally as pending demo requests.</p>')+'</div><div>'+section("My Shift Claims",state.claims.length?'<div class="list">'+state.claims.map(c=>'<div class="row"><b>'+c.slot+'</b><small>'+c.type+' • '+c.date+'</small></div>').join("")+'</div>':'<div class="empty">No shift claims yet.</div>')+'</div></div>'}
 function claimShift(){state.claims.unshift({slot:document.getElementById("shiftSlot").value,type:document.getElementById("shiftType").value,date:new Date().toLocaleString()});persist();toast("Shift claim submitted.");render("Shift Center")}
 function announcements(){return section("Announcements",'<div class="list"><div class="row"><div><b>Updated Weekly Quota System</b><small>Normal and alternative quota tracks are now shown separately.</small></div><span class="pill">New</span></div><div class="row"><div><b>HR Approval Reminder</b><small>All alternative quota submissions require HR approval.</small></div><span class="pill yellow">Reminder</span></div><div class="row"><div><b>Welcome to the Management Panel</b><small>Stay updated with the latest news and procedures.</small></div><span class="pill">Pinned</span></div></div>')}
-function generic(p){let body=p==="Handbooks"?["Staff Handbook","Management Handbook","Staffing Handbook","HR Handbook"].map(x=>'<div class="row"><b>📘 '+x+'</b><span class="pill">Resource placeholder</span></div>').join(""):p==="Reports"?'<h4>Alternative quota submissions</h4>'+submissionList()+'<h4>Shift claims</h4>'+state.claims.map(c=>'<div class="row"><b>'+c.slot+'</b><small>'+c.type+' • '+c.date+'</small></div>').join(""):'<div class="empty">This section is ready for your team’s records, policies, and workflows.</div>';return section(p,body)}
+function generic(p){if(p==="Management Team")return '<section class="rs-team-directory"><div class="rs-team-head"><div><h3>👥 Management Team</h3><p class="muted">One unified directory · Roblox group members at Store Manager rank and above</p></div><span class="pill" id="rsTeamCount">Loading…</span></div><div class="rs-team-grid" id="rsTeamGrid"><div class="empty">Loading verified Roblox members…</div></div></section>';let body=p==="Handbooks"?["Staff Handbook","Management Handbook","Staffing Handbook","HR Handbook"].map(x=>'<div class="row"><b>📘 '+x+'</b><span class="pill">Resource placeholder</span></div>').join(""):p==="Reports"?'<h4>Alternative quota submissions</h4>'+submissionList()+'<h4>Shift claims</h4>'+state.claims.map(c=>'<div class="row"><b>'+c.slot+'</b><small>'+c.type+' • '+c.date+'</small></div>').join(""):'<div class="empty">This section is ready for your team’s records, policies, and workflows.</div>';return section(p,body)}
 function settings(){return '<div class="card"><h3 class="title">⚙ Profile Settings</h3><div class="field"><label>Display name</label><input id="nameInput" value="'+state.user.replaceAll('"','&quot;')+'"></div><div class="field"><label>Rank</label><select id="settingsRank">'+Object.keys(quotaRules).map(r=>'<option '+(state.rank===r?'selected':'')+'>'+r+'</option>').join("")+'</select></div><button class="btn" onclick="saveSettings()">Save Profile</button><div class="notice">This is a front-end prototype. Data is stored in this browser only; sign-in, shared databases, and real Discord/Roblox integrations are not connected.</div></div>'}
 function saveSettings(){state.user=document.getElementById("nameInput").value.trim()||"UsernameHere";state.rank=document.getElementById("settingsRank").value;persist();toast("Profile saved.");render("Settings")}
 function render(p="Dashboard"){window.currentPage=p;document.getElementById("heroTitle").textContent=pages[p][0];document.getElementById("heroDesc").textContent=pages[p][1];document.getElementById("userLabel").textContent=state.user;document.getElementById("rankLabel").textContent="👑 "+state.rank;document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===p));let h=p==="Dashboard"?dashboard():p==="My Quota"?myQuota():p==="Shift Center"?shift():p==="HR Dashboard"?hr():p==="Announcements"?announcements():p==="Settings"?settings():generic(p);document.getElementById("content").innerHTML=h}
@@ -679,4 +679,46 @@ button,a,input,select{max-width:100%}
 })();
 </script>
 
+
+<style>
+.rs-team-directory{padding:16px;border:1px solid #176bd5;border-radius:17px;background:linear-gradient(145deg,#092b69,#06163e)}
+.rs-team-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.rs-team-head h3{margin:0 0 3px;font-size:20px}.rs-team-head p{margin:0;font-size:12px}
+.rs-team-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:11px}
+.rs-team-person{min-width:0;text-align:center;padding:13px 9px;border:1px solid #1b75cb;border-radius:15px;background:linear-gradient(145deg,#0a3478,#06183f)}
+.rs-team-person img{width:82px;height:82px;object-fit:cover;border-radius:50%;border:3px solid #29caff;box-shadow:0 0 14px #009cff77;background:#09265d}
+.rs-team-person b{display:block;margin-top:8px;font-size:13px;overflow-wrap:anywhere}
+.rs-team-person small{display:inline-block;margin-top:5px;padding:3px 8px;border-radius:20px;background:#0754a5;border:1px solid #35bfff;font-size:10px}
+@media(max-width:520px){.rs-team-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.rs-team-directory{padding:12px}.rs-team-person img{width:70px;height:70px}}
+</style>
+<script>
+(function(){
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ async function load(){
+  const grid=document.getElementById("rsTeamGrid"),count=document.getElementById("rsTeamCount");
+  if(!grid)return;
+  grid.innerHTML='<div class="empty">Loading Roblox group members…</div>';
+  try{
+   const response=await fetch("/api/roblox/team",{cache:"no-store"});
+   const data=await response.json();
+   if(!response.ok)throw new Error(data.detail||data.error||"Directory request failed.");
+   const unique=new Map();
+   (data.members||[]).forEach(person=>{if(person&&person.id&&!unique.has(String(person.id)))unique.set(String(person.id),person);});
+   const members=[...unique.values()].sort((a,b)=>a.role.localeCompare(b.role)||a.username.localeCompare(b.username));
+   if(count)count.textContent=members.length+" members";
+   if(!members.length){grid.innerHTML='<div class="empty">No management members were returned by Roblox.</div>';return;}
+   grid.innerHTML=members.map(person=>'<article class="rs-team-person">'+(person.avatar?'<img src="'+esc(person.avatar)+'" alt="'+esc(person.username)+' Roblox avatar" loading="lazy">':'<div class="person-avatar">👤</div>')+'<b>'+esc(person.username)+'</b><small>'+esc(person.role)+'</small></article>').join("");
+  }catch(error){
+   if(count)count.textContent="Unavailable";
+   grid.innerHTML='<div class="empty">Could not load the Roblox team directory. '+esc(error.message)+'</div>';
+  }
+ }
+ const previous=window.render;
+ window.render=function(page="Dashboard"){
+  const result=previous(page);
+  if(page==="Management Team")load();
+  return result;
+ };
+})();
+</script>
 </body></html>

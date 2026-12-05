@@ -41,7 +41,7 @@ module.exports=async function(req,res){
    if(!isPresident){
     const [requests,shifts]=await Promise.all([
      request("management_mr_requests?select=id,request_type,start_date,end_date,reason,status,review_note,created_at,reviewed_at&requester_id=eq."+encodeURIComponent(userId)+"&order=created_at.desc&limit=30"),
-     request("management_shift_logs?select=id,shift_type,shift_date,time_slot,co_host,overseer,status,details,created_at&host_id=eq."+encodeURIComponent(userId)+"&order=created_at.desc&limit=30")
+     request("management_shift_logs?select=*&order=shift_date.desc,created_at.desc&limit=200")
     ]);
     return send(res,200,{requests,shifts,viewerRole:access.roleName});
    }
@@ -61,6 +61,21 @@ module.exports=async function(req,res){
    return send(res,200,{logs:combinedLogs,requests,shifts,applications,quotas,viewerRole:access.roleName});
   }
   const body=bodyObject(req.body),action=clean(body.action,40);
+  if(action==="shift_claim"){
+   if(!isMr)return send(res,403,{error:"Only verified MR members can claim an MR shift."});
+   const shiftType=clean(body.shiftType,80),shiftDate=clean(body.shiftDate,10),timeSlot=clean(body.timeSlot,80);
+   const today=new Date().toISOString().slice(0,10);
+   if(!shiftType||shiftDate!==today||!timeSlot)return send(res,400,{error:"Choose a valid shift type, current date, and time slot."});
+   const recent=await request("management_shift_logs?select=id,shift_date,time_slot,created_at,status&host_id=eq."+encodeURIComponent(userId)+"&order=created_at.desc&limit=30");
+   const lastClaim=(recent||[]).find(x=>x.status==="Claimed");
+   if(lastClaim&&Date.now()-new Date(lastClaim.created_at).getTime()<30*60*1000)return send(res,429,{error:"Please wait 30 minutes between shift claims."});
+   if((recent||[]).some(x=>x.status==="Claimed"&&x.shift_date===shiftDate&&x.time_slot===timeSlot))return send(res,409,{error:"You already claimed this shift time slot."});
+   const row={host_id:userId,host_name:userName,host_role:access.roleName,shift_type:shiftType,shift_date:shiftDate,time_slot:timeSlot,co_host:"",overseer:"",status:"Claimed",details:"MR shift claim submitted for HR oversight.",created_at:new Date().toISOString()};
+   const saved=await request("management_shift_logs",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(row)});
+   const item=Array.isArray(saved)?saved[0]:saved;
+   await writeLog("MR shift claimed","MR",userName,"Pending",shiftType+" · "+shiftDate+" · "+timeSlot);
+   return send(res,201,{shift:item});
+  }
   if(action==="shift_role_claim"){
    if(!isManagementMember)return send(res,403,{error:"Only verified Random Supermarket management members can claim shift roles."});
    const shiftId=Number(body.shiftId),role=body.role==="co_host"?"co_host":body.role==="overseer"?"overseer":"";

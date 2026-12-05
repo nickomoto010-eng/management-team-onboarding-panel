@@ -10,7 +10,7 @@ module.exports=async function(req,res){
   if(!session||!session.profile?.id)return send(res,401,{error:"Roblox sign-in required."});
   const access=await getGroupAccess(session.profile.id);
   if(!access.verified||!(access.isHr||access.isPresidential))return send(res,403,{error:"Recruitment records are restricted to verified Staffing Department and Presidential Team roles."});
-  const base=required("SUPABASE_URL").replace(/\\/+$/,"");
+  const base=required("SUPABASE_URL").replace(/\/+$/, "");
   const key=required("SUPABASE_SERVICE_ROLE_KEY");
   const query=new URLSearchParams({
    select:"id,application_type,roblox_user_id,roblox_username,discord_username,discord_id,experience,motivation,goals,status,created_at",

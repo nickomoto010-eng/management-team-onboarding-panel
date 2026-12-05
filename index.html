@@ -100,6 +100,7 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
   function accessPage(p){
     if(p==="MR Dashboard" && !(groupAccess&&groupAccess.isManagement===true)){toast("MR access requires verified management rank.");return false}
     if(p==="HR Dashboard" && !(groupAccess&&groupAccess.isHrOrAbove===true)){toast("HR Dashboard is restricted to verified HR and higher ranks.");return false}
+    if(p==="Presidential Dashboard" && !(groupAccess&&groupAccess.verified&&(groupAccess.isPresidentOrAbove===true||String(groupAccess.roleName||"").trim().toLowerCase()==="president"))){toast("Presidential Dashboard requires verified President rank or above.");return false}
     return true;
   }
   window.render=function(p="Dashboard"){
@@ -126,6 +127,8 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
     mrButton.classList.toggle("hidden",!(groupAccess&&groupAccess.isManagement===true));
     const hrButton=nav.querySelector('[data-page="HR Dashboard"]');
     if(hrButton)hrButton.classList.toggle("hidden",!(groupAccess&&groupAccess.isHrOrAbove===true));
+    const presidentialButton=nav.querySelector('[data-page="Presidential Dashboard"]');
+    if(presidentialButton)presidentialButton.classList.toggle("hidden",!(groupAccess&&groupAccess.verified&&(groupAccess.isPresidentOrAbove===true||String(groupAccess.roleName||"").trim().toLowerCase()==="president")));
   }
   async function loadSession(){
     try{
@@ -679,7 +682,7 @@ button,a,input,select{max-width:100%}
   if(!data?.authenticated)return;
   profile=data.profile||{};
   role=data.group?.roleName||"";
-  isLeader=!!data.group?.verified&&data.group?.isPresidentOrAbove===true;
+  isLeader=!!data.group?.verified&&(data.group?.isPresidentOrAbove===true||String(data.group?.roleName||"").trim().toLowerCase()==="president");
   button.classList.toggle("hidden",!isLeader);
   const user=document.getElementById("userLabel");
   const rank=document.getElementById("rankLabel");

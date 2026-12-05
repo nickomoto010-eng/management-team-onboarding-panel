@@ -593,4 +593,94 @@ button,a,input,select{max-width:100%}
 })();
 </script>
 
+
+<style>
+/* Presidential workspace and final responsive safeguards */
+@media(max-width:700px){
+  html,body{overflow-x:hidden}
+  .app{display:flex;flex-direction:column;width:100%}
+  .side{position:sticky;top:0;z-index:40;width:100%;padding:7px 8px}
+  #nav{display:flex;flex-wrap:nowrap;overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+  #nav button{flex:0 0 auto;min-height:42px}
+  main{width:100%;min-width:0;padding:10px}
+  #content{min-width:0;width:100%}
+  .pres-grid{grid-template-columns:1fr!important}
+  .pres-hero{grid-template-columns:1fr!important}
+  .pres-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+.pres-wrap{display:grid;gap:14px;min-width:0}
+.pres-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;padding:20px;border:1px solid #27bfff;border-radius:17px;background:linear-gradient(115deg,#0b4da7,#071a49 72%,#073d79);box-shadow:0 0 22px #078bff30}
+.pres-hero h2{font-size:25px;margin:0 0 5px}.pres-hero p{margin:0;color:#c6dcff}
+.pres-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pres-panel{padding:15px;border:1px solid #176bd5;border-radius:15px;background:linear-gradient(145deg,#092b69,#06163e);min-width:0}
+.pres-panel h3{margin:0 0 10px;font-size:16px}
+.pres-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pres-actions button{min-height:52px;border:1px solid #257bd0;border-radius:11px;background:linear-gradient(145deg,#0b4caa,#08265d);color:white;font-weight:700;padding:10px}
+.pres-line{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #174b91;overflow-wrap:anywhere}
+.pres-line:last-child{border:0}
+</style>
+<script>
+/* Presidential Team access is granted only after server-side Roblox group verification. */
+(function(){
+ const leadership = new Set([
+  "chief executive officer","chief operating officer","chief administrative officer",
+  "vice president","president","vice chairman","chairman","senior executive"
+ ]);
+ const nav=document.getElementById("nav");
+ const button=document.createElement("button");
+ button.dataset.page="Presidential Dashboard";
+ button.textContent="👑 Presidential Team";
+ button.className="hidden";
+ const mr=nav.querySelector('[data-page="MR Dashboard"]');
+ if(mr&&mr.nextSibling)nav.insertBefore(button,mr.nextSibling);else nav.appendChild(button);
+ let isLeader=false, profile=null, role="";
+ function view(){
+  const name=profile?.displayName||profile?.name||profile?.username||"Verified Executive";
+  return '<div class="pres-wrap">'+
+   '<section class="pres-hero"><div><small class="muted">RANDOM SUPERMARKET · EXECUTIVE OFFICE</small><h2>👑 Presidential Team Dashboard</h2><p>Executive oversight for leadership, management operations, staffing, and store-wide priorities.</p></div><div class="pill">● VERIFIED LEADERSHIP</div></section>'+
+   '<div class="stats">'+
+    '<div class="stat"><span class="ico">👤</span><div><label>Signed-in Executive</label><strong>'+esc(name)+'</strong><label>Roblox verified</label></div></div>'+
+    '<div class="stat"><span class="ico">🏷</span><div><label>Group Position</label><strong>'+esc(role)+'</strong><label>Random Supermarket</label></div></div>'+
+    '<div class="stat"><span class="ico">🛡</span><div><label>Department Oversight</label><strong>MR + HR</strong><label>Role-gated panels</label></div></div>'+
+    '<div class="stat"><span class="ico">📊</span><div><label>Executive Workspace</label><strong>Active</strong><label>Verified access</label></div></div>'+
+   '</div>'+
+   '<div class="pres-grid">'+
+    '<section class="pres-panel"><h3>🏢 Department Command</h3><div class="pres-actions"><button onclick="go(\'MR Dashboard\')">🧭 MR Dashboard</button><button onclick="go(\'HR Dashboard\')">🛡 HR Dashboard</button><button onclick="go(\'Management Team\')">👥 Management Team</button><button onclick="go(\'Staffing\')">🧑‍🤝‍🧑 Staffing</button></div></section>'+
+    '<section class="pres-panel"><h3>📋 Executive Operations</h3><div class="pres-line"><span>Recruitment oversight</span><b>Open</b></div><div class="pres-line"><span>Shift operations</span><b>Open</b></div><div class="pres-line"><span>Weekly quota reports</span><b>Open</b></div><div class="pres-line"><span>Handbooks & policies</span><b>Open</b></div></section>'+
+    '<section class="pres-panel"><h3>⚡ Quick Actions</h3><div class="pres-actions"><button onclick="go(\'Reports\')">📊 View Reports</button><button onclick="go(\'Recruitment\')">📨 Recruitment</button><button onclick="go(\'Shift Center\')">🗓 Shift Center</button><button onclick="go(\'Handbooks\')">📖 Handbooks</button></div></section>'+
+    '<section class="pres-panel"><h3>🔐 Access & Data Status</h3><div class="pres-line"><span>Roblox identity</span><b class="pill">Verified</b></div><div class="pres-line"><span>Executive access</span><b class="pill">Granted</b></div><div class="pres-line"><span>Shared department data</span><b class="pill yellow">Integration pending</b></div><p class="muted">This workspace links to existing panel sections. Live Discord logs and shared cross-dashboard records still require their integrations.</p></section>'+
+   '</div></div>';
+ }
+ const oldRender=window.render;
+ window.render=function(page="Dashboard"){
+  if(page==="Presidential Dashboard"&&!isLeader){toast("Presidential Team access is restricted to verified executive roles.");return oldRender("Dashboard");}
+  if(page==="Presidential Dashboard"){
+   pages[page]=["Presidential Team Dashboard","Executive oversight and leadership operations."];
+   oldRender(page);
+   document.getElementById("content").innerHTML=view();
+   button.classList.remove("hidden");
+   return;
+  }
+  return oldRender(page);
+ };
+ window.rsGetSessionResponse().then(r=>r.json()).then(data=>{
+  if(!data?.authenticated)return;
+  profile=data.profile||{};
+  role=data.group?.roleName||"";
+  isLeader=!!data.group?.verified&&leadership.has(role.trim().toLowerCase());
+  button.classList.toggle("hidden",!isLeader);
+  const user=document.getElementById("userLabel");
+  const rank=document.getElementById("rankLabel");
+  if(user)user.textContent=profile.displayName||profile.name||profile.username||"Roblox User";
+  if(rank)rank.textContent="🏷 "+(role||"Verified Roblox member");
+  const params=new URLSearchParams(location.search);
+  if(params.get("roblox")==="connected"){
+   history.replaceState({},document.title,location.pathname);
+   if(isLeader)window.go("Presidential Dashboard");
+   else window.go("Dashboard");
+  }
+ }).catch(()=>{button.classList.add("hidden")});
+})();
+</script>
+
 </body></html>

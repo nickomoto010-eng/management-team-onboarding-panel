@@ -48,26 +48,32 @@ async function getGroupAccess(userId){
  const roleName=String(memberRole.name||"Unknown role").trim();
  const memberRank=Number(memberRole.rank);
  if(!Number.isFinite(memberRank))throw new Error("Roblox confirmed your group membership but did not return a valid role rank.");
- const roleData=await requestJson(
-  "https://groups.roblox.com/v1/groups/"+encodeURIComponent(groupId)+"/roles",
-  "Roblox group role lookup"
- );
- const roles=Array.isArray(roleData.roles)?roleData.roles:[];
+ const normalizedRole=roleName.toLowerCase();
+ // Group-role metadata is useful for rank thresholds, but it must not block
+ // verification of a member whose membership endpoint already confirmed them.
+ let roles=[];
+ try{
+  const roleData=await requestJson(
+   "https://groups.roblox.com/v1/groups/"+encodeURIComponent(groupId)+"/roles",
+   "Roblox group role lookup"
+  );
+  roles=Array.isArray(roleData.roles)?roleData.roles:[];
+ }catch(error){
+  console.warn("Roblox role metadata unavailable; using the verified membership role name:",error.message);
+ }
  const findRole=name=>roles.find(role=>String(role.name||"").trim().toLowerCase()===name.toLowerCase());
  const assistant=findRole("Store Assistant");
  const director=findRole("Store Director");
- if(!assistant)throw new Error('Could not find the exact group role "Store Assistant" in Roblox group '+groupId+".");
- if(!director)throw new Error('Could not find the exact group role "Store Director" in Roblox group '+groupId+".");
- const assistantRank=Number(assistant.rank);
- const directorRank=Number(director.rank);
- if(![assistantRank,directorRank].every(Number.isFinite))throw new Error("Roblox returned an invalid MR access threshold rank.");
- if(assistantRank>directorRank)throw new Error("The Store Assistant and Store Director rank order is inconsistent in the Roblox group.");
- const normalizedRole=roleName.toLowerCase();
+ const assistantRank=Number(assistant?.rank);
+ const directorRank=Number(director?.rank);
+ // If either MR boundary is missing, deny MR classification only; do not
+ // accidentally deny Presidential access to the President or higher ranks.
+ const hasValidMrThreshold=Number.isFinite(assistantRank)&&Number.isFinite(directorRank)&&assistantRank<=directorRank;
  const presidentRole=findRole("President");
  const presidentRank=Number(presidentRole?.rank);
  const isPresidentOrAbove=normalizedRole==="president"||(!!presidentRole&&Number.isFinite(presidentRank)&&memberRank>=presidentRank);
  const isPresidential=normalizedRole==="vice president"||isPresidentOrAbove;
- const isMr=memberRank>=assistantRank&&memberRank<=directorRank;
+ const isMr=hasValidMrThreshold&&memberRank>=assistantRank&&memberRank<=directorRank;
  const isHr=normalizedRole==="staffing department";
  return {
   id:groupId,

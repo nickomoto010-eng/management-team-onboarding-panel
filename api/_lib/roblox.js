@@ -35,9 +35,6 @@ async function getGroupAccess(userId){
   }
   return data;
  };
-
- // Use Roblox's public user-group endpoint. This avoids requiring an
- // Open Cloud API key just to confirm a member's own group membership.
  const membershipData=await requestJson(
   "https://groups.roblox.com/v2/users/"+userIdString+"/groups/roles",
   "Roblox group membership lookup"
@@ -45,18 +42,12 @@ async function getGroupAccess(userId){
  const memberships=Array.isArray(membershipData.data)?membershipData.data:[];
  const membership=memberships.find(item=>String(item.group?.id||"")===groupId);
  if(!membership){
-  return {id:groupId,name:"Random Supermarket",verified:false,isStaff:false,isManagement:false,isHrOrAbove:false,roleName:"Not a group member"};
+  return {id:groupId,name:"Random Supermarket",verified:false,isStaff:false,isManagement:false,isHrOrAbove:false,isMr:false,isHr:false,isPresidential:false,roleName:"Not a group member"};
  }
-
  const memberRole=membership.role||{};
- const roleName=String(memberRole.name||"Unknown role");
+ const roleName=String(memberRole.name||"Unknown role").trim();
  const memberRank=Number(memberRole.rank);
- if(!Number.isFinite(memberRank)){
-  throw new Error("Roblox confirmed your group membership but did not return a valid role rank.");
- }
-
- // Read the group's public role list to obtain the exact numeric rank
- // thresholds for Store Assistant, Store Manager, and Staffing Department.
+ if(!Number.isFinite(memberRank))throw new Error("Roblox confirmed your group membership but did not return a valid role rank.");
  const roleData=await requestJson(
   "https://groups.roblox.com/v1/groups/"+encodeURIComponent(groupId)+"/roles",
   "Roblox group role lookup"
@@ -64,26 +55,28 @@ async function getGroupAccess(userId){
  const roles=Array.isArray(roleData.roles)?roleData.roles:[];
  const findRole=name=>roles.find(role=>String(role.name||"").trim().toLowerCase()===name.toLowerCase());
  const assistant=findRole("Store Assistant");
- const manager=findRole("Store Manager");
- const hr=findRole("Staffing Department");
+ const director=findRole("Store Director");
  if(!assistant)throw new Error('Could not find the exact group role "Store Assistant" in Roblox group '+groupId+".");
- if(!manager)throw new Error('Could not find the exact group role "Store Manager" in Roblox group '+groupId+".");
- if(!hr)throw new Error('Could not find the exact group role "Staffing Department" in Roblox group '+groupId+".");
-
+ if(!director)throw new Error('Could not find the exact group role "Store Director" in Roblox group '+groupId+".");
  const assistantRank=Number(assistant.rank);
- const managerRank=Number(manager.rank);
- const hrRank=Number(hr.rank);
- if(![assistantRank,managerRank,hrRank].every(Number.isFinite)){
-  throw new Error("Roblox returned an invalid rank for one of the access threshold roles.");
- }
- const isAtOrAbove=threshold=>memberRank>=threshold;
+ const directorRank=Number(director.rank);
+ if(![assistantRank,directorRank].every(Number.isFinite))throw new Error("Roblox returned an invalid MR access threshold rank.");
+ if(assistantRank>directorRank)throw new Error("The Store Assistant and Store Director rank order is inconsistent in the Roblox group.");
+ const normalizedRole=roleName.toLowerCase();
+ const presidentialRoles=new Set(["vice president","president","vice chairperson","store chairperson"]);
+ const isPresidential=presidentialRoles.has(normalizedRole);
+ const isMr=memberRank>=assistantRank&&memberRank<=directorRank;
+ const isHr=normalizedRole==="staffing department";
  return {
   id:groupId,
   name:"Random Supermarket",
   verified:true,
-  isStaff:isAtOrAbove(assistantRank),
-  isManagement:isAtOrAbove(managerRank),
-  isHrOrAbove:isAtOrAbove(hrRank),
+  isMr,
+  isHr,
+  isPresidential,
+  isStaff:isMr||isHr||isPresidential,
+  isManagement:isMr||isPresidential,
+  isHrOrAbove:isHr||isPresidential,
   roleName,
   rank:memberRank
  };

@@ -317,7 +317,7 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
       '<div class="field"><label>Shift type</label><select id="shiftType"><option>Normal Shift</option><option>Recruitment Shift</option></select></div>'+
       '<div class="field"><label>Shift date</label><input id="shiftDate" type="date" value="'+todayISO()+'" min="'+todayISO()+'" max="'+todayISO()+'"></div>'+
       '<div class="field wide"><label>Time slot</label><select id="shiftSlot">'+slotOptions.map(x=>'<option>'+x+'</option>').join("")+'</select></div></div><div class="shift-actions"><button class="btn" onclick="claimShift()">Submit Shift Claim</button></div></section>'+
-      '<section class="shift-card"><h3>🎤 Host a Shift</h3><p class="muted">Store Assistant and above may host independently. A one-hour cooldown applies between hosted shifts.</p><div class="shift-form">'+
+      '<section class="shift-card"><h3>🎤 Host a Shift</h3><p class="muted">Hosting is simple: choose the shift type, today’s date, and time slot. You can host again after 90 minutes from your previous hosted shift.</p><div class="shift-form">'+
       '<div class="field"><label>Shift type</label><select id="hostShiftType"><option>Normal Shift</option><option>Recruitment Shift</option></select></div>'+
       '<div class="field"><label>Shift date</label><input id="hostShiftDate" type="date" value="'+todayISO()+'" min="'+todayISO()+'" max="'+todayISO()+'"></div>'+
       '<div class="field wide"><label>Time slot</label><select id="hostShiftSlot">'+slotOptions.map(x=>'<option>'+x+'</option>').join("")+'</select></div>'+
@@ -325,7 +325,7 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
       '<div class="shift-actions"><button class="btn" onclick="submitHostedShift()">Submit Hosted Shift</button></div></section>'+
       '</div><div><section class="shift-card"><h3>📋 My Shift Claims</h3>'+(mine.length?mine.map(r=>recordCard(r,false)).join(""):'<div class="empty">No shift claims yet.</div>')+'</section>'+
       '<section class="shift-card"><h3>🎙 My Hosted Shifts</h3>'+(hosted.length?hosted.map(r=>recordCard(r,true)).join(""):'<div class="empty">No hosted shifts yet.</div>')+'</section>'+
-      '<section class="shift-card"><h3>Shift Rules</h3><div class="notice">• Claims are limited to today and require approval.</div><div class="notice">• Wait 30 minutes between shift claims.</div><div class="notice">• Wait one hour between hosted shifts.</div><div class="notice">• Store Assistant and above can host independently.</div><div class="notice">• Fill in the Host, Co-Host and Overseer details accurately.</div></section></div></div>';
+      '<section class="shift-card"><h3>Shift Rules</h3><div class="notice">• Claims are limited to today and require approval.</div><div class="notice">• Wait 30 minutes between shift claims.</div><div class="notice">• Keep at least 90 minutes between each hosted shift.</div><div class="notice">• Store Assistant and above can host independently.</div><div class="notice">• Fill in the Host, Co-Host and Overseer details accurately.</div></section></div></div>';
   };
   window.claimShift=function(){
     const date=document.getElementById("shiftDate")?.value,slot=document.getElementById("shiftSlot")?.value,type=document.getElementById("shiftType")?.value;
@@ -340,7 +340,7 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
     const date=document.getElementById("hostShiftDate")?.value,slot=document.getElementById("hostShiftSlot")?.value,type=document.getElementById("hostShiftType")?.value;
     if(date!==todayISO())return toast("Hosted shifts can only be submitted for today.");
     const now=Date.now(),last=state.hosted.find(x=>x.host===state.user&&x.createdAt);
-    if(last&&now-last.createdAt<60*60*1000)return toast("Please wait one hour between hosted shifts.");
+    if(last&&now-last.createdAt<90*60*1000){const remaining=Math.ceil((90*60*1000-(now-last.createdAt))/60000);return toast("You can host another shift in about "+remaining+" minute(s). The required gap is 90 minutes.");}
     if(state.hosted.some(x=>x.host===state.user&&x.date===date&&x.slot===slot))return toast("You already submitted a hosted shift for this time slot.");
     state.hosted.unshift({host:state.user,rank:state.rank,date,slot,type,coHost:document.getElementById("hostCoHost")?.value.trim()||"",overseer:document.getElementById("hostOverseer")?.value.trim()||"",status:"Pending Approval",created:new Date().toLocaleString(),createdAt:now});
     saveShiftState();toast("Hosted shift submitted for approval.");render("Shift Center");
@@ -1093,7 +1093,7 @@ button,a,input,select{max-width:100%}
   const before=(state.hosted||[]).length;oldHosted();
   if((state.hosted||[]).length>before){
    const r=state.hosted[0];
-   api({action:"shift_log",shiftType:r.type||"Normal Shift",shiftDate:r.date,timeSlot:r.slot,coHost:r.coHost||"",overseer:r.overseer||"",details:"Submitted through Shift Center."}).then(()=>toast("Shift also saved to the Presidential log.")).catch(e=>toast("Shift saved locally, but shared log failed: "+e.message));
+   api({action:"shift_log",shiftType:r.type||"Normal Shift",shiftDate:r.date,timeSlot:r.slot,details:"Submitted through the simplified Shift Center."}).then(()=>toast("Hosted shift saved to the shared log.")).catch(e=>toast("Shared shift save failed: "+e.message));
   }
  };
 })();

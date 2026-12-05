@@ -679,7 +679,7 @@ button,a,input,select{max-width:100%}
   if(!data?.authenticated)return;
   profile=data.profile||{};
   role=data.group?.roleName||"";
-  isLeader=!!data.group?.verified&&leadership.has(role.trim().toLowerCase());
+  isLeader=!!data.group?.verified&&data.group?.isPresidentOrAbove===true;
   button.classList.toggle("hidden",!isLeader);
   const user=document.getElementById("userLabel");
   const rank=document.getElementById("rankLabel");
@@ -945,6 +945,146 @@ button,a,input,select{max-width:100%}
  if(typeof original==="function")window.hr=function(){const html=original();return html+panel()};
  const oldRender=window.render;
  if(typeof oldRender==="function")window.render=function(page="Dashboard"){const result=oldRender(page);if(page==="HR Dashboard")setTimeout(window.rsLoadRecruitment,0);return result};
+})();
+</script>
+
+
+<style>
+/* Presidential Command Center — executive operations, live records and mobile-first review */
+.rs-exec-command{margin-top:16px;display:grid;gap:14px}
+.rs-exec-banner{padding:20px;border:1px solid #25cfff;border-radius:18px;background:radial-gradient(circle at 85% 15%,#12baff55,transparent 38%),linear-gradient(115deg,#0a419b,#071a45 70%,#063e78);box-shadow:0 0 25px #008cff2b}
+.rs-exec-banner h2{margin:3px 0;font-size:25px}.rs-exec-banner p{margin:4px 0;color:#c5dcff}
+.rs-exec-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:13px}
+.rs-exec-panel{padding:15px;border:1px solid #176bd5;border-radius:16px;background:linear-gradient(145deg,#092b69,#06163e);min-width:0}
+.rs-exec-panel h3{margin:0 0 11px;font-size:16px}
+.rs-exec-list{display:grid;gap:8px}
+.rs-exec-item{padding:11px;border:1px solid #1a579b;border-radius:11px;background:#061b49;min-width:0}
+.rs-exec-item-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.rs-exec-item small{display:block;color:#a9c7f2;margin-top:4px}
+.rs-exec-item p{margin:7px 0 0;color:#dcecff;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+.rs-exec-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+.rs-exec-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.rs-exec-form .field{margin:0;min-width:0}.rs-exec-form .wide{grid-column:1/-1}
+.rs-exec-form textarea{width:100%;min-height:90px;resize:vertical;border:1px solid #2869b7;border-radius:10px;background:#041744;color:#fff;padding:10px;font:inherit}
+.rs-exec-form input,.rs-exec-form select{width:100%;min-height:42px;border:1px solid #2869b7;border-radius:10px;background:#041744;color:#fff;padding:9px}
+.rs-exec-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.rs-exec-table{width:100%;border-collapse:collapse;font-size:12px}.rs-exec-table th,.rs-exec-table td{text-align:left;padding:9px;border-bottom:1px solid #174b91;vertical-align:top}.rs-exec-table th{color:#9dcaff}
+.rs-exec-status{border-radius:20px;padding:4px 8px;background:#123e63;color:#c9efff;font-size:11px;font-weight:800}
+.rs-exec-status.pending{background:#59420b;color:#ffe477}.rs-exec-status.denied,.rs-exec-status.rejected{background:#541b31;color:#ff9eb3}.rs-exec-status.approved,.rs-exec-status.accepted{background:#084b45;color:#7fffd7}
+.rs-mr-workspace{display:grid;gap:13px;margin-top:14px}
+@media(max-width:800px){.rs-exec-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.rs-exec-banner{padding:15px}.rs-exec-banner h2{font-size:20px}.rs-exec-panel{padding:12px}.rs-exec-form{grid-template-columns:1fr}.rs-exec-form .wide{grid-column:auto}.rs-exec-form .btn{width:100%;min-height:44px}.rs-exec-table{display:block;overflow-x:auto;white-space:nowrap}}
+</style>
+<script>
+(function(){
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ let data={logs:[],requests:[],shifts:[],applications:[],quotas:[]},busy=false;
+ const localDate=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+ const statusClass=s=>{const v=String(s||"").toLowerCase();return v.includes("pending")?"pending":v.includes("denied")||v.includes("reject")?"denied":v.includes("approv")||v.includes("accept")?"approved":""};
+ const pill=s=>'<span class="rs-exec-status '+statusClass(s)+'">'+esc(s||"Recorded")+'</span>';
+ const api=async(payload)=>{
+  const response=await fetch("/api/roblox/executive-operations",{method:payload?"POST":"GET",credentials:"same-origin",cache:"no-store",headers:payload?{"Content-Type":"application/json"}:{},body:payload?JSON.stringify(payload):undefined});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.detail||result.error||"The operations service could not complete the request.");
+  return result;
+ };
+ function requestCards(){
+  if(!data.requests?.length)return '<div class="empty">No MR leave or quota-exemption requests have been submitted.</div>';
+  return '<div class="rs-exec-list">'+data.requests.map(r=>'<article class="rs-exec-item"><div class="rs-exec-item-head"><b>'+esc(r.requester_name)+' · '+esc(r.request_type)+'</b>'+pill(r.status)+'</div><small>'+esc(r.requester_role)+' · '+esc(r.start_date||"No start date")+' → '+esc(r.end_date||"No end date")+' · '+esc(r.created_at?new Date(r.created_at).toLocaleString():"")+'</small><p>'+esc(r.reason)+'</p>'+(r.review_note?'<small>Review note: '+esc(r.review_note)+'</small>':"")+(r.status==="Pending"?'<div class="rs-exec-actions"><button class="btn small" onclick="rsExecDecision('+Number(r.id)+',\'Approved\')">Approve</button><button class="btn secondary small" onclick="rsExecDecision('+Number(r.id)+',\'Denied\')">Deny</button></div>':"")+'</article>').join("")+'</div>';
+ }
+ function activityCards(){
+  const entries=(data.logs||[]).map(x=>({kind:x.event_type,target:x.target,actor:x.actor_name,role:x.actor_role,status:x.status,details:x.details,date:x.created_at}));
+  (data.applications||[]).forEach(a=>entries.push({kind:"Application · "+(a.application_type||"Application"),target:a.roblox_username||("Roblox ID "+a.roblox_user_id),actor:"HR Recruitment",role:"HR",status:a.status||"Pending",details:"Discord: "+(a.discord_username||"Not provided"),date:a.created_at}));
+  entries.sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
+  return entries.length?'<div class="rs-exec-list">'+entries.slice(0,35).map(x=>'<article class="rs-exec-item"><div class="rs-exec-item-head"><b>'+esc(x.kind)+' · '+esc(x.target||"No target")+'</b>'+pill(x.status)+'</div><small>'+esc(x.actor||"System")+' · '+esc(x.role||"")+' · '+esc(x.date?new Date(x.date).toLocaleString():"Date unavailable")+'</small><p>'+esc(x.details||"")+'</p></article>').join("")+'</div>':'<div class="empty">No activity has been recorded yet. New MR requests, hosted shifts, and recruitment status changes will appear here.</div>';
+ }
+ function shiftCards(){
+  return data.shifts?.length?'<div class="rs-exec-list">'+data.shifts.slice(0,40).map(s=>'<article class="rs-exec-item"><div class="rs-exec-item-head"><b>'+esc(s.shift_type)+' · '+esc(s.host_name)+'</b>'+pill(s.status||"Hosted")+'</div><small>'+esc(s.host_role)+' · '+esc(s.shift_date)+' · '+esc(s.time_slot)+'</small><p>Co-host: '+esc(s.co_host||"Not assigned")+' · Overseer: '+esc(s.overseer||"Not assigned")+(s.details?"<br>"+esc(s.details):"")+'</p></article>').join("")+'</div>':'<div class="empty">No hosted shifts have been logged yet.</div>';
+ }
+ function applicationCards(){
+  const list=data.applications||[];
+  if(!list.length)return '<div class="empty">No recruitment applications were returned by the shared database.</div>';
+  return '<div class="rs-exec-list">'+list.slice(0,40).map(a=>'<article class="rs-exec-item"><div class="rs-exec-item-head"><b>'+esc(a.roblox_username||"Unknown applicant")+' · '+esc(a.application_type||"Application")+'</b>'+pill(a.status||"Pending")+'</div><small>Roblox ID: '+esc(a.roblox_user_id)+' · Discord: '+esc(a.discord_username||"Not provided")+' · '+esc(a.created_at?new Date(a.created_at).toLocaleString():"")+'</small></article>').join("")+'</div>';
+ }
+ function quotaCards(){
+  const list=data.quotas||[];
+  if(!list.length)return '<div class="empty">No shared quota records found.</div>';
+  return '<div class="rs-exec-list">'+list.slice(0,35).map(q=>'<article class="rs-exec-item"><div class="rs-exec-item-head"><b>'+esc(q.username)+' · '+esc(q.role_name)+'</b><span class="rs-exec-status">'+esc(q.quota_week)+'</span></div><small>Normal: '+esc(JSON.stringify(q.normal_progress||{}))+'<br>Alternative: '+esc(JSON.stringify(q.alternative_progress||{}))+'</small></article>').join("")+'</div>';
+ }
+ function commandPanel(){
+  return '<section class="rs-exec-command" id="rsExecCommand">'+
+   '<div class="rs-exec-banner"><small>RANDOM SUPERMARKET · EXECUTIVE OPERATIONS NETWORK</small><h2>◈ Presidential Command Center</h2><p>Central oversight for MR, HR, recruitment, quota exceptions, leave requests, shift hosting, and executive decisions.</p><div class="rs-exec-actions"><button class="btn" onclick="rsExecLoad()">↻ Synchronize records</button><span id="rsExecStatus" class="muted">Connecting to shared operations database…</span></div></div>'+
+   '<div class="stats" id="rsExecStats"><div class="stat"><span class="ico">📨</span><div><label>Applications</label><strong>—</strong><label>Loading</label></div></div><div class="stat"><span class="ico">🕒</span><div><label>Pending MR Requests</label><strong>—</strong><label>Loading</label></div></div><div class="stat"><span class="ico">🎙</span><div><label>Hosted Shifts</label><strong>—</strong><label>Loading</label></div></div><div class="stat"><span class="ico">🧾</span><div><label>Activity Records</label><strong>—</strong><label>Loading</label></div></div></div>'+
+   '<div class="rs-exec-grid"><section class="rs-exec-panel"><h3>🧭 MR Request Review · LOA & Quota Exemptions</h3><p class="muted">Review pending requests submitted by verified MR members. Each decision is recorded with the reviewer identity.</p><div id="rsExecRequests" class="rs-exec-list"><div class="empty">Loading requests…</div></div></section>'+
+   '<section class="rs-exec-panel"><h3>📡 Organization Activity Timeline</h3><p class="muted">Application statuses and recorded management actions, newest first.</p><div id="rsExecActivity" class="rs-exec-list"><div class="empty">Loading activity…</div></div></section>'+
+   '<section class="rs-exec-panel"><h3>🎙 Shift Hosting Logs</h3><p class="muted">Hosted shift records submitted by MR members.</p><div id="rsExecShifts" class="rs-exec-list"><div class="empty">Loading shift logs…</div></div></section>'+
+   '<section class="rs-exec-panel"><h3>📨 Recruitment Decisions</h3><p class="muted">Live application statuses from the connected Recruitment app.</p><div id="rsExecApplications" class="rs-exec-list"><div class="empty">Loading applications…</div></div></section>'+
+   '<section class="rs-exec-panel"><h3>☑ MR Quota Overview</h3><p class="muted">Shared weekly quota progress for management members.</p><div id="rsExecQuotas" class="rs-exec-list"><div class="empty">Loading quota records…</div></div></section>'+
+   '<section class="rs-exec-panel"><h3>🧾 Executive Audit Trail</h3><p class="muted">A record of actions created through this command center.</p><div id="rsExecAudit" class="rs-exec-list"><div class="empty">Loading audit entries…</div></div></section></div></section>';
+ }
+ function mrPanel(){
+  return '<section class="rs-mr-workspace" id="rsMrOps"><div class="rs-exec-panel"><h3>🗂 MR Requests & Shift Records</h3><p class="muted">Submit a quota-exemption request or a leave-of-absence (LOA) request for Presidential review. Requests are saved to the shared database.</p><form class="rs-exec-form" onsubmit="rsSubmitMrRequest(event)"><div class="field"><label>Request type</label><select id="rsMrRequestType"><option value="quota_exemption">Quota exemption</option><option value="loa">Leave of absence (LOA)</option></select></div><div class="field"><label>Start date</label><input id="rsMrStartDate" type="date" value="'+localDate()+'" required></div><div class="field"><label>End date</label><input id="rsMrEndDate" type="date" value="'+localDate()+'" required></div><div class="field wide"><label>Reason / details</label><textarea id="rsMrReason" maxlength="1200" placeholder="Explain why you are requesting this exemption or leave…" required></textarea></div><div class="wide"><button class="btn" type="submit">Submit request for review</button></div></form></div>'+
+   '<div class="rs-exec-panel"><h3>🎙 Log a hosted shift</h3><p class="muted">Record a shift you hosted so it appears in the Presidential shift log.</p><form class="rs-exec-form" onsubmit="rsSubmitMrShift(event)"><div class="field"><label>Shift type</label><select id="rsMrShiftType"><option>Normal Shift</option><option>Recruitment Shift</option><option>Training Shift</option><option>Other</option></select></div><div class="field"><label>Date</label><input id="rsMrShiftDate" type="date" value="'+localDate()+'" required></div><div class="field"><label>Time slot</label><input id="rsMrShiftSlot" maxlength="80" placeholder="e.g. 4:00 PM – 5:00 PM" required></div><div class="field"><label>Co-host</label><input id="rsMrShiftCoHost" maxlength="64" placeholder="Optional Roblox username"></div><div class="field"><label>Overseer</label><input id="rsMrShiftOverseer" maxlength="64" placeholder="Optional Roblox username"></div><div class="field wide"><label>Shift notes</label><input id="rsMrShiftDetails" maxlength="500" placeholder="Attendance, activity, or notes (optional)"></div><div class="wide"><button class="btn" type="submit">Save hosted shift log</button></div></form></div><div class="rs-exec-panel"><h3>📋 My requests & shift history</h3><div id="rsMrOwnRecords" class="rs-exec-list"><div class="empty">Loading your records…</div></div></div></section>';
+ }
+ function renderPresidential(){
+  const stats=document.getElementById("rsExecStats");if(stats)stats.innerHTML=[
+   ["📨","Applications",data.applications?.length||0,"Shared recruitment records"],
+   ["🕒","Pending MR Requests",(data.requests||[]).filter(x=>x.status==="Pending").length,"Awaiting executive review"],
+   ["🎙","Hosted Shifts",data.shifts?.length||0,"Recorded in shared database"],
+   ["🧾","Activity Records",data.logs?.length||0,"Organization-wide actions"]
+  ].map(x=>'<div class="stat"><span class="ico">'+x[0]+'</span><div><label>'+x[1]+'</label><strong>'+x[2]+'</strong><label>'+x[3]+'</label></div></div>').join("");
+  const put=(id,html)=>{const el=document.getElementById(id);if(el)el.innerHTML=html};
+  put("rsExecRequests",requestCards());put("rsExecActivity",activityCards());put("rsExecShifts",shiftCards());put("rsExecApplications",applicationCards());put("rsExecQuotas",quotaCards());
+  put("rsExecAudit",data.logs?.length?'<div class="rs-exec-list">'+data.logs.slice(0,30).map(x=>'<article class="rs-exec-item"><div class="rs-exec-item-head"><b>'+esc(x.event_type)+' · '+esc(x.target||"No target")+'</b>'+pill(x.status)+'</div><small>'+esc(x.actor_name)+' · '+esc(x.actor_role)+' · '+esc(x.created_at?new Date(x.created_at).toLocaleString():"")+'</small><p>'+esc(x.details)+'</p></article>').join("")+'</div>':'<div class="empty">No executive audit entries yet.</div>');
+ }
+ function renderMrOwn(){
+  const el=document.getElementById("rsMrOwnRecords");if(!el)return;
+  const req=(data.requests||[]).map(r=>'<article class="rs-exec-item"><div class="rs-exec-item-head"><b>'+esc(r.request_type)+'</b>'+pill(r.status)+'</div><small>'+esc(r.start_date||"")+' → '+esc(r.end_date||"")+' · '+esc(r.created_at?new Date(r.created_at).toLocaleString():"")+'</small><p>'+esc(r.reason)+(r.review_note?"<br>Review: "+esc(r.review_note):"")+'</p></article>');
+  const shifts=(data.shifts||[]).map(s=>'<article class="rs-exec-item"><div class="rs-exec-item-head"><b>'+esc(s.shift_type)+' · '+esc(s.shift_date)+'</b>'+pill(s.status)+'</div><small>'+esc(s.time_slot)+' · Co-host: '+esc(s.co_host||"—")+' · Overseer: '+esc(s.overseer||"—")+'</small></article>');
+  el.innerHTML=req.concat(shifts).join("")||'<div class="empty">You have not submitted any requests or hosted-shift logs yet.</div>';
+ }
+ window.rsExecLoad=async function(){
+  const status=document.getElementById("rsExecStatus");if(status)status.textContent="Synchronizing…";
+  try{
+   data=await api(null);
+   if(document.getElementById("rsExecCommand"))renderPresidential();
+   if(document.getElementById("rsMrOps"))renderMrOwn();
+   if(status)status.textContent="Synced · "+new Date().toLocaleTimeString();
+  }catch(error){if(status)status.textContent=error.message;const targets=["rsExecRequests","rsExecActivity","rsExecShifts","rsExecApplications","rsExecQuotas","rsExecAudit","rsMrOwnRecords"];targets.forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='<div class="empty">'+esc(error.message)+'</div>'});}
+ };
+ window.rsExecDecision=async function(id,status){
+  if(!confirm("Are you sure you want to "+status.toLowerCase()+" this MR request?"))return;
+  try{await api({action:"decision",requestId:id,status,reviewNote:"Reviewed in Presidential Command Center."});toast("Request "+status.toLowerCase()+".");await window.rsExecLoad();}
+  catch(error){toast(error.message);}
+ };
+ window.rsSubmitMrRequest=async function(event){
+  event.preventDefault();
+  const reason=document.getElementById("rsMrReason")?.value||"";
+  try{await api({action:"mr_request",requestType:document.getElementById("rsMrRequestType").value,startDate:document.getElementById("rsMrStartDate").value,endDate:document.getElementById("rsMrEndDate").value,reason});document.getElementById("rsMrReason").value="";toast("Request submitted for Presidential review.");await window.rsExecLoad();}
+  catch(error){toast(error.message);}
+ };
+ window.rsSubmitMrShift=async function(event){
+  event.preventDefault();
+  try{await api({action:"shift_log",shiftType:document.getElementById("rsMrShiftType").value,shiftDate:document.getElementById("rsMrShiftDate").value,timeSlot:document.getElementById("rsMrShiftSlot").value,coHost:document.getElementById("rsMrShiftCoHost").value,overseer:document.getElementById("rsMrShiftOverseer").value,details:document.getElementById("rsMrShiftDetails").value});toast("Hosted shift saved to the shared log.");document.getElementById("rsMrShiftDetails").value="";await window.rsExecLoad();}
+  catch(error){toast(error.message);}
+ };
+ const priorRender=window.render;
+ window.render=function(page="Dashboard"){
+  const result=priorRender(page);
+  const content=document.getElementById("content");
+  if(page==="Presidential Dashboard"&&content&&!document.getElementById("rsExecCommand")){content.insertAdjacentHTML("beforeend",commandPanel());window.rsExecLoad();}
+  if(page==="MR Dashboard"&&content&&!document.getElementById("rsMrOps")){content.insertAdjacentHTML("beforeend",mrPanel());window.rsExecLoad();}
+  return result;
+ };
+ /* Existing Shift Center submissions are mirrored to the shared shift log. */
+ const oldHosted=window.submitHostedShift;
+ if(typeof oldHosted==="function")window.submitHostedShift=function(){
+  const before=(state.hosted||[]).length;oldHosted();
+  if((state.hosted||[]).length>before){
+   const r=state.hosted[0];
+   api({action:"shift_log",shiftType:r.type||"Normal Shift",shiftDate:r.date,timeSlot:r.slot,coHost:r.coHost||"",overseer:r.overseer||"",details:"Submitted through Shift Center."}).then(()=>toast("Shift also saved to the Presidential log.")).catch(e=>toast("Shift saved locally, but shared log failed: "+e.message));
+  }
+ };
 })();
 </script>
 

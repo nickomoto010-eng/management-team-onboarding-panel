@@ -89,7 +89,7 @@ async function getGroupAccess(userId){
  const isPresidentOrAbove=normalizedRole==="president"||(!!presidentRole&&Number.isFinite(presidentRank)&&memberRank>=presidentRank);
  const isPresidential=normalizedRole==="vice president"||isPresidentOrAbove;
  const isMr=hasValidMrThreshold&&memberRank>=assistantRank&&memberRank<=directorRank;
- const hrDashboardRoles=new Set(["store executive","senior executive staffing","staffing department"]);
+ const hrDashboardRoles=new Set(["senior executive staffing","staffing department"]);
  const isHr=hrDashboardRoles.has(normalizedRole);
  return {
   id:groupId,

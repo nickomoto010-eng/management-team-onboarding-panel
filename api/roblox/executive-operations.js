@@ -11,7 +11,7 @@ module.exports=async function(req,res){
   const access=await getGroupAccess(session.profile.id);
   if(!access.verified)return send(res,403,{error:"Verified Random Supermarket group membership is required."});
   const userId=String(session.profile.id);
-  const userName=clean(session.profile.name||session.profile.username||"Roblox User",64);
+  const userName=clean(session.profile.username||session.profile.name||"Roblox User",64);
   const isPresident=access.isPresidentOrAbove===true;
   const isMr=access.isMr===true;
   const isHr=access.isHr===true;
@@ -64,7 +64,7 @@ module.exports=async function(req,res){
   if(action==="shift_claim"){
    if(!isMr)return send(res,403,{error:"Only verified MR members can claim an MR shift."});
    const shiftType=clean(body.shiftType,80),shiftDate=clean(body.shiftDate,10),timeSlot=clean(body.timeSlot,80);
-   const today=new Date().toISOString().slice(0,10);
+   const offset=Number(body.timezoneOffsetMinutes);const localNow=new Date(Date.now()-(Number.isFinite(offset)?offset:0)*60000);const today=localNow.toISOString().slice(0,10);
    if(!shiftType||shiftDate!==today||!timeSlot)return send(res,400,{error:"Choose a valid shift type, current date, and time slot."});
    const recent=await request("management_shift_logs?select=id,shift_date,time_slot,created_at,status&host_id=eq."+encodeURIComponent(userId)+"&order=created_at.desc&limit=30");
    const lastClaim=(recent||[]).find(x=>x.status==="Claimed");
@@ -80,7 +80,7 @@ module.exports=async function(req,res){
    if(!isManagementMember)return send(res,403,{error:"Only verified Random Supermarket management members can claim shift roles."});
    const shiftId=Number(body.shiftId),role=body.role==="co_host"?"co_host":body.role==="overseer"?"overseer":"";
    if(!Number.isInteger(shiftId)||shiftId<1||!role)return send(res,400,{error:"Choose a valid shift and role."});
-   const claimQuery=new URLSearchParams({id:"eq."+shiftId,[role]:"eq.",select:"id,host_id,host_name,shift_type,shift_date,time_slot,co_host,overseer"});
+   const claimQuery=new URLSearchParams({id:"eq."+shiftId,host_id:"neq."+userId,[role]:"eq.",select:"id,host_id,host_name,shift_type,shift_date,time_slot,co_host,overseer"});
    const claimed=await request("management_shift_logs?"+claimQuery.toString(),{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({[role]:userName})});
    if(!Array.isArray(claimed)||!claimed.length)return send(res,409,{error:"That shift role has already been claimed. Refresh the shift list."});
    const item=claimed[0];

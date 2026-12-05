@@ -98,9 +98,12 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
   let robloxUser=null,groupAccess=null;
   const originalRender=render;
   function accessPage(p){
-    if(p==="MR Dashboard" && !(groupAccess&&groupAccess.isManagement===true)){toast("MR access requires verified management rank.");return false}
-    if(p==="HR Dashboard" && !(groupAccess&&groupAccess.isHrOrAbove===true)){toast("HR Dashboard is restricted to verified HR and higher ranks.");return false}
-    if(p==="Presidential Dashboard" && !(groupAccess&&groupAccess.verified&&(groupAccess.isPresidentOrAbove===true||String(groupAccess.roleName||"").trim().toLowerCase()==="president"))){toast("Presidential Dashboard requires verified President rank or above.");return false}
+    const president=!!(groupAccess&&groupAccess.verified&&(groupAccess.isPresidentOrAbove===true||String(groupAccess.roleName||"").trim().toLowerCase()==="president"));
+    const hr=!!(groupAccess&&groupAccess.isHrOrAbove===true);
+    const mr=!!(groupAccess&&groupAccess.isManagement===true);
+    if(p==="MR Dashboard" && !(mr||hr||president)){toast("MR Dashboard requires a verified MR, HR, or Presidential role.");return false}
+    if(p==="HR Dashboard" && !(hr||president)){toast("HR Dashboard is restricted to verified HR and Presidential members.");return false}
+    if(p==="Presidential Dashboard" && !president){toast("Presidential Dashboard requires verified President rank or above.");return false}
     return true;
   }
   window.render=function(p="Dashboard"){
@@ -125,11 +128,14 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
     if(!status)return;
     if(robloxUser){status.textContent=robloxUser.name+" (@"+(robloxUser.username||"unknown")+") · "+(groupAccess?.roleName||"Group role not verified");login.classList.add("hidden");logout.classList.remove("hidden");document.getElementById("robloxAuthBar")?.classList.add("hidden");}
     else {status.textContent="Not signed in. Sign in to verify your Roblox profile and group role.";login.classList.remove("hidden");logout.classList.add("hidden")}
-    mrButton.classList.toggle("hidden",!(groupAccess&&groupAccess.isManagement===true));
+    const president=!!(groupAccess&&groupAccess.verified&&(groupAccess.isPresidentOrAbove===true||String(groupAccess.roleName||"").trim().toLowerCase()==="president"));
+    const hr=!!(groupAccess&&groupAccess.isHrOrAbove===true);
+    const mr=!!(groupAccess&&groupAccess.isManagement===true);
+    mrButton.classList.toggle("hidden",!(mr&&!hr&&!president));
     const hrButton=nav.querySelector('[data-page="HR Dashboard"]');
-    if(hrButton)hrButton.classList.toggle("hidden",!(groupAccess&&groupAccess.isHrOrAbove===true));
+    if(hrButton)hrButton.classList.toggle("hidden",!(hr&&!president));
     const presidentialButton=nav.querySelector('[data-page="Presidential Dashboard"]');
-    if(presidentialButton)presidentialButton.classList.toggle("hidden",!(groupAccess&&groupAccess.verified&&(groupAccess.isPresidentOrAbove===true||String(groupAccess.roleName||"").trim().toLowerCase()==="president")));
+    if(presidentialButton)presidentialButton.classList.toggle("hidden",!president);
   }
   async function loadSession(){
     try{
@@ -1102,43 +1108,42 @@ button,a,input,select{max-width:100%}
 @media(max-width:600px){.dashboard-picker{grid-template-columns:1fr}.dashboard-choice{min-height:110px;padding:16px}}
 </style>
 <script>
-/* Keep the navigation to exactly three dashboards. HR members can choose their HR
-   workspace or (when President+) the Presidential Team workspace from the HR entry. */
+/* Role-based dashboard chooser:
+   HR chooses HR or MR. Presidential members choose Presidential, HR, or MR.
+   MR members open the single MR dashboard directly. */
 (function(){
  const nav=document.getElementById("nav");
  if(!nav)return;
  const hrButton=nav.querySelector('[data-page="HR Dashboard"]');
  const mrButton=nav.querySelector('[data-page="MR Dashboard"]');
- const presidentialButton=document.createElement("button");
- presidentialButton.dataset.page="Presidential Dashboard";
- presidentialButton.textContent="👑 Presidential Dashboard";
- const keep=[presidentialButton,hrButton,mrButton].filter(Boolean);
- nav.replaceChildren(...keep);
- const dashboardRender=window.render;
- window.rsOpenHrWorkspace=function(){dashboardRender("HR Dashboard")};
- window.rsOpenPresidentialFromHr=function(){dashboardRender("Presidential Dashboard")};
- window.render=function(page="Dashboard"){
-   if(page==="HR Dashboard"){
-     const access=window.rsCurrentGroupAccess||null;
-     const role=(document.getElementById("rankLabel")?.textContent||"").toLowerCase();
-     const isPresident=!!(access&&(access.isPresidentOrAbove===true||String(access.roleName||"").trim().toLowerCase()==="president"))||role.includes("president")||role.includes("chairperson")||role.includes("vice president");
-     const canHr=!!(access&&access.isHrOrAbove===true)||isPresident;
-     if(!canHr){return dashboardRender("Dashboard")}
-     document.getElementById("heroTitle").textContent="HR Dashboard";
-     document.getElementById("heroDesc").textContent="Choose the workspace you want to open.";
-     document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page==="HR Dashboard"));
-     document.getElementById("content").innerHTML=
-       '<div class="hero" style="margin-top:14px"><h2>🛡 HR & Presidential Workspaces</h2><p>Select the team workspace. The Presidential Team option is available only to verified President-level members.</p></div>'+
-       '<div class="dashboard-picker">'+
-       '<button class="dashboard-choice" onclick="rsOpenHrWorkspace()"><div style="font-size:30px">🛡</div><strong>HR Dashboard</strong><span>Staffing operations, recruitment applications, quota reviews, and HR records.</span></button>'+
-       (isPresident?'<button class="dashboard-choice" onclick="rsOpenPresidentialFromHr()"><div style="font-size:30px">👑</div><strong>Presidential Team</strong><span>Executive command center, organization logs, MR requests, shifts, and oversight.</span></button>':'')+
-       '</div>';
-     return;
-   }
-   return dashboardRender(page);
+ const presidentialButton=nav.querySelector('[data-page="Presidential Dashboard"]');
+ const baseRender=window.render;
+ const isPresident=()=>{const a=window.rsCurrentGroupAccess||{};return a.verified===true&&(a.isPresidentOrAbove===true||String(a.roleName||"").trim().toLowerCase()==="president")};
+ const isHr=()=>{const a=window.rsCurrentGroupAccess||{};return a.isHrOrAbove===true};
+ const picker=(heading,description,choices)=>{
+  document.getElementById("heroTitle").textContent=heading;
+  document.getElementById("heroDesc").textContent=description;
+  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===window.currentPage));
+  document.getElementById("content").innerHTML=
+   '<div class="hero" style="margin-top:14px"><h2>🧭 Choose a workspace</h2><p>'+description+'</p></div>'+
+   '<div class="dashboard-picker">'+choices.map(c=>'<button class="dashboard-choice" onclick="window.rsChooseDashboard(\''+c.page+'\')"><div style="font-size:30px">'+c.icon+'</div><strong>'+c.title+'</strong><span>'+c.description+'</span></button>').join("")+'</div>';
  };
- // Keep the President-only dashboard as its own main entry.
- nav.insertBefore(presidentialButton,nav.firstChild);
+ window.rsChooseDashboard=function(page){baseRender(page);};
+ window.render=function(page="Dashboard"){
+  if(page==="HR Dashboard" && (isHr()||isPresident())){
+   window.currentPage=page;
+   const choices=[{page:"HR Dashboard",icon:"🛡",title:"HR Dashboard",description:"Staffing operations, recruitment applications, quota reviews, and HR records."},{page:"MR Dashboard",icon:"🧭",title:"MR Dashboard",description:"MR quotas, shift tools, management activities, and team resources."}];
+   picker("HR Workspace","Choose the HR or MR workspace you want to open.",choices);
+   return;
+  }
+  if(page==="Presidential Dashboard" && isPresident()){
+   window.currentPage=page;
+   const choices=[{page:"Presidential Dashboard",icon:"👑",title:"Presidential Dashboard",description:"Executive command center, organization logs, approvals, and oversight."},{page:"HR Dashboard",icon:"🛡",title:"HR Dashboard",description:"Staffing operations, recruitment applications, quota reviews, and HR records."},{page:"MR Dashboard",icon:"🧭",title:"MR Dashboard",description:"MR quotas, shift tools, management activities, and team resources."}];
+   picker("Presidential Workspace","As a Presidential Team member, choose any management workspace.",choices);
+   return;
+  }
+  return baseRender(page);
+ };
 })();
 </script>
 </body></html>

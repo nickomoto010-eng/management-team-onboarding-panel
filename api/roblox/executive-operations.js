@@ -15,7 +15,7 @@ module.exports=async function(req,res){
   const isPresident=access.isPresidentOrAbove===true;
   const isMr=access.isMr===true;
   const isHr=access.isHr===true;
-  const isManagementMember=isMr||isHr||access.isPresidential===true;
+  const isManagementMember=isMr||isHr||access.isPresidential===true||isPresident;
   if(req.method==="GET"&&!isPresident&&!isMr&&!isHr&&access.isPresidential!==true)return send(res,403,{error:"This operations feed is available to verified MR, HR, and Presidential members."});
   const base=required("SUPABASE_URL").replace(/\/+$/,"");
   const key=required("SUPABASE_SERVICE_ROLE_KEY");
@@ -77,12 +77,31 @@ module.exports=async function(req,res){
    return send(res,201,{shift:item});
   }
   if(action==="shift_role_claim"){
-   if(!isManagementMember)return send(res,403,{error:"Only verified Random Supermarket management members can claim shift roles."});
    const shiftId=Number(body.shiftId),role=body.role==="co_host"?"co_host":body.role==="overseer"?"overseer":"";
    if(!Number.isInteger(shiftId)||shiftId<1||!role)return send(res,400,{error:"Choose a valid shift and role."});
+   const normalizedRole=String(access.roleName||"").trim().toLowerCase();
+   const canCoHost=isMr||isHr||access.isPresidential===true||isPresident;
+   const canOversee=normalizedRole==="staffing aspirant"||normalizedRole==="store director";
+   if(role==="co_host"&&!canCoHost)return send(res,403,{error:"Co-hosting is available to verified MR members and above."});
+   if(role==="overseer"&&!canOversee)return send(res,403,{error:"Overseer is limited to Staffing Aspirant and Store Director."});
+   const lookup=await request("management_shift_logs?select=id,host_id,host_name,shift_type,shift_date,time_slot,co_host,overseer,status&id=eq."+shiftId+"&limit=1");
+   const shift=Array.isArray(lookup)?lookup[0]:null;
+   if(!shift)return send(res,404,{error:"That shift could not be found."});
+   if(String(shift.host_id)===userId)return send(res,403,{error:"The shift host cannot claim their own supporting role."});
+   if(shift[role])return send(res,409,{error:"That shift role has already been claimed."});
+   const slotStart=String(shift.time_slot||"").match(/(\\d{1,2}):(\\d{2})\\s*(AM|PM)/i);
+   if(!slotStart||!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(shift.shift_date||"")))return send(res,400,{error:"This shift has an invalid date or time slot."});
+   let hour=Number(slotStart[1])%12;if(slotStart[3].toUpperCase()==="PM")hour+=12;
+   const minute=Number(slotStart[2]),offset=Number(body.timezoneOffsetMinutes);
+   const offsetMinutes=Number.isFinite(offset)?Math.max(-840,Math.min(840,offset)):0;
+   const [year,month,day]=shift.shift_date.split("-").map(Number);
+   const startsAt=Date.UTC(year,month-1,day,hour,minute)+offsetMinutes*60000;
+   const now=Date.now();
+   if(now<startsAt-10*60*1000)return send(res,403,{error:"Role claims open 10 minutes before the shift starts."});
+   if(now>=startsAt)return send(res,403,{error:"Role claims are locked once the shift starts."});
    const claimQuery=new URLSearchParams({id:"eq."+shiftId,host_id:"neq."+userId,[role]:"eq.",select:"id,host_id,host_name,shift_type,shift_date,time_slot,co_host,overseer"});
    const claimed=await request("management_shift_logs?"+claimQuery.toString(),{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({[role]:userName})});
-   if(!Array.isArray(claimed)||!claimed.length)return send(res,409,{error:"That shift role has already been claimed. Refresh the shift list."});
+   if(!Array.isArray(claimed)||!claimed.length)return send(res,409,{error:"That shift role was just claimed. Refresh the shift list."});
    const item=claimed[0];
    await writeLog(role==="co_host"?"Shift co-host claimed":"Shift overseer claimed","Management",item.host_name,"Claimed",item.shift_type+" · "+item.shift_date+" · "+item.time_slot+" · "+userName);
    return send(res,200,{shift:item,claimedRole:role});

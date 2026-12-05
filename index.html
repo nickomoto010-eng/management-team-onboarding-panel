@@ -310,21 +310,16 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
   const statusPill=s=>'<span class="pill '+(s==="Rejected"?"red":s==="Pending Approval"?"yellow":"")+'">'+escShift(s)+'</span>';
   const recordCard=(r,hosted)=>'<article class="shift-record"><div class="shift-record-head"><b>'+escShift(r.type)+' · '+escShift(r.slot)+'</b>'+statusPill(r.status||"Pending Approval")+'</div><div class="shift-meta"><span>Date: <b>'+escShift(r.date)+'</b></span><span>Rank: <b>'+escShift(r.rank||state.rank)+'</b></span><span>Host: <b>'+escShift(r.host||r.user||state.user)+'</b></span><span>Co-Host: <b>'+escShift(r.coHost||"Not assigned")+'</b></span><span>Overseer: <b>'+escShift(r.overseer||"Not assigned")+'</b></span><span>Submitted: <b>'+escShift(r.created||r.submitted||"—")+'</b></span></div></article>';
   window.shift=function(){
-    const mine=state.claims.filter(x=>x.user===state.user);
-    const hosted=state.hosted.filter(x=>x.host===state.user);
+    const hosted=(state.hosted||[]).filter(x=>x.host===(window.rsVerifiedName||state.user));
+    const cards=hosted.length?hosted.map(r=>recordCard(r,true)).join(""):'<div class="empty">No hosted shifts yet.</div>';
     return '<div class="shift-wrap"><div>'+
-      '<section class="shift-card"><h3>🗓 Claim a Shift</h3><p class="muted">Submit a shift claim for today. A 30-minute cooldown applies between claims.</p><div class="shift-form">'+
-      '<div class="field"><label>Shift type</label><select id="shiftType"><option>Normal Shift</option><option>Recruitment Shift</option></select></div>'+
-      '<div class="field"><label>Shift date</label><input id="shiftDate" type="date" value="'+todayISO()+'" min="'+todayISO()+'" max="'+todayISO()+'"></div>'+
-      '<div class="field wide"><label>Time slot</label><select id="shiftSlot">'+slotOptions.map(x=>'<option>'+x+'</option>').join("")+'</select></div></div><div class="shift-actions"><button class="btn" onclick="claimShift()">Submit Shift Claim</button></div></section>'+
-      '<section class="shift-card rs-host-shift-card"><div class="rs-host-heading"><div><h3>🎤 Host a Shift</h3><p class="muted">Only two choices needed. Your verified Roblox account is added as the host automatically.</p></div><span class="pill">90-minute cooldown</span></div><div class="shift-form rs-host-form">'+
-      '<div class="field"><label>1. Shift type</label><select id="hostShiftType"><option>Normal Shift</option><option>Recruitment Shift</option></select></div>'+
-      '<div class="field"><label>2. Time slot</label><select id="hostShiftSlot">'+slotOptions.map(x=>'<option>'+x+'</option>').join("")+'</select></div>'+
-      '<div class="field wide"><div class="notice">Your Roblox username, rank, and today’s date are filled in automatically. Co-host and Overseer can be claimed by other verified management members after submission.</div></div>'+
+      '<section class="shift-card rs-host-shift-card"><div class="rs-host-heading"><div><h3>🎤 Host a Shift</h3><p class="muted">Create one shift record. Your verified Roblox username, rank, and date are added automatically.</p></div><span class="pill">90-minute host cooldown</span></div><div class="shift-form rs-host-form">'+
+      '<div class="field"><label>Shift type</label><select id="hostShiftType"><option>Normal Shift</option><option>Recruitment Shift</option></select></div>'+
+      '<div class="field"><label>Time slot</label><select id="hostShiftSlot">'+slotOptions.map(x=>'<option>'+x+'</option>').join("")+'</select></div>'+
+      '<div class="field wide"><div class="notice">Co-Host and Overseer are assigned separately on the shared shift board. They can only be claimed from 10 minutes before the shift starts until the start time.</div></div>'+
       '<div class="shift-actions"><button class="btn rs-host-submit" onclick="submitHostedShift()">🎤 Host this shift</button></div></section>'+
-      '</div><div><section class="shift-card"><h3>📋 My Shift Claims</h3>'+(mine.length?mine.map(r=>recordCard(r,false)).join(""):'<div class="empty">No shift claims yet.</div>')+'</section>'+
-      '<section class="shift-card"><h3>🎙 My Hosted Shifts</h3>'+(hosted.length?hosted.map(r=>recordCard(r,true)).join(""):'<div class="empty">No hosted shifts yet.</div>')+'</section>'+
-      '<section class="shift-card"><h3>Shift Rules</h3><div class="notice">• Claims are limited to today and require approval.</div><div class="notice">• Wait 30 minutes between shift claims.</div><div class="notice">• Keep at least 90 minutes between each hosted shift.</div><div class="notice">• Store Assistant and above can host independently.</div><div class="notice">• Fill in the Host, Co-Host and Overseer details accurately.</div></section></div></div>';
+      '</div><div><section class="shift-card"><h3>🎙 My Hosted Shifts</h3>'+cards+'</section>'+
+      '<section class="shift-card"><h3>Shift Rules</h3><div class="notice">• Use Host a Shift to create a shift record.</div><div class="notice">• Keep at least 90 minutes between hosted shifts.</div><div class="notice">• Co-Host is for verified MR members and above.</div><div class="notice">• Overseer is for Staffing Aspirant or Store Director.</div><div class="notice">• Supporting roles open 10 minutes before the shift and lock when it starts.</div></section></div></div>';
   };
   window.claimShift=function(){
     const date=document.getElementById("shiftDate")?.value,slot=document.getElementById("shiftSlot")?.value,type=document.getElementById("shiftType")?.value;
@@ -1137,11 +1132,25 @@ button,a,input,select{max-width:100%}
  async function loadHrShifts(){
   let box=document.getElementById("rsHrShiftOversight");if(!box){const host=document.querySelector(".hr-workspace");if(host){const panel=document.createElement("section");panel.className="hr-panel";panel.innerHTML="<div class=hr-panel-head><h3>🗓 MR Shift Claim Oversight</h3><span class=pill>Live shared records</span></div><p class=muted>Review MR shift claims and open co-host or overseer roles.</p><div id=rsHrShiftOversight></div>";host.appendChild(panel);box=document.getElementById("rsHrShiftOversight")}}if(!box)return;box.innerHTML='<div class="empty">Loading MR shift claims…</div>';
   try{const response=await fetch("/api/roblox/executive-operations",{credentials:"same-origin",cache:"no-store"}),data=await response.json();if(!response.ok)throw new Error(data.error||"Could not load shift records.");const shifts=data.shifts||[];
-   box.innerHTML=shifts.length?shifts.map(s=>'<article class="hr-shift-card"><div class="hr-shift-head"><b>'+esc(s.shift_type)+' · '+esc(s.host_name||"MR member")+'</b><span class="pill">'+esc(s.status||"Hosted")+'</span></div><small class="muted">'+esc(s.shift_date)+' · '+esc(s.time_slot)+' · '+esc(s.host_role||"")+'</small><div class="shift-meta"><span>Host: <b>'+esc(s.host_name||"—")+'</b></span><span>Co-host: <b>'+esc(s.co_host||"Unclaimed")+'</b></span><span>Overseer: <b>'+esc(s.overseer||"Unclaimed")+'</b></span></div><div class="hr-shift-role">'+(!s.co_host?'<button class="btn small" data-claim-shift="'+Number(s.id)+'" data-claim-role="co_host">Claim Co-host</button>':'<span class="pill">Co-host assigned</span>')+(!s.overseer?'<button class="btn secondary small" data-claim-shift="'+Number(s.id)+'" data-claim-role="overseer">Claim Overseer</button>':'<span class="pill">Overseer assigned</span>')+'</div></article>').join(""):'<div class="empty">No MR hosted shifts have been submitted yet.</div>';
+   const access=window.rsCurrentGroupAccess||{},roleName=String(access.roleName||state.rank||"").trim().toLowerCase();
+   const canCoHost=access.isMr===true||access.isHr===true||access.isPresidential===true||access.isPresidentOrAbove===true;
+   const canOversee=roleName==="staffing aspirant"||roleName==="store director";
+   box.innerHTML=shifts.length?shifts.map(s=>{
+    const match=String(s.time_slot||"").match(/(\\d{1,2}):(\\d{2})\\s*(AM|PM)/i);
+    let open=false,locked=false;
+    if(match&&/^\\d{4}-\\d{2}-\\d{2}$/.test(String(s.shift_date||""))){
+     let hour=Number(match[1])%12;if(match[3].toUpperCase()==="PM")hour+=12;
+     const starts=new Date(s.shift_date+"T"+String(hour).padStart(2,"0")+":"+match[2]+":00").getTime(),now=Date.now();
+     open=now>=starts-10*60*1000&&now<starts;locked=now>=starts;
+    }
+    const coAction=!s.co_host?(canCoHost?(open?'<button class="btn small" data-claim-shift="'+Number(s.id)+'" data-claim-role="co_host">Claim Co-Host</button>':'<span class="muted">'+(locked?"Co-Host locked":"Co-Host opens 10 min before")+'</span>'):''):'<span class="pill">Co-Host assigned</span>';
+    const overAction=!s.overseer?(canOversee?(open?'<button class="btn secondary small" data-claim-shift="'+Number(s.id)+'" data-claim-role="overseer">Claim Overseer</button>':'<span class="muted">'+(locked?"Overseer locked":"Overseer opens 10 min before")+'</span>'):''):'<span class="pill">Overseer assigned</span>';
+    return '<article class="hr-shift-card"><div class="hr-shift-head"><b>'+esc(s.shift_type)+' · '+esc(s.host_name||"MR member")+'</b><span class="pill">'+esc(s.status||"Hosted")+'</span></div><small class="muted">'+esc(s.shift_date)+' · '+esc(s.time_slot)+' · '+esc(s.host_role||"")+'</small><div class="shift-meta"><span>Host: <b>'+esc(s.host_name||"—")+'</b></span><span>Co-host: <b>'+esc(s.co_host||"Unclaimed")+'</b></span><span>Overseer: <b>'+esc(s.overseer||"Unclaimed")+'</b></span></div><div class="hr-shift-role">'+coAction+overAction+'</div></article>';
+   }).join(""):'<div class="empty">No MR hosted shifts have been submitted yet.</div>';
   }catch(e){box.innerHTML='<div class="empty">'+esc(e.message)+'</div>'}
  }
  document.addEventListener("click",event=>{const b=event.target.closest("[data-claim-shift]");if(b)window.rsClaimShiftRole(Number(b.dataset.claimShift),b.dataset.claimRole)});
- window.rsClaimShiftRole=async function(shiftId,role){try{const r=await fetch("/api/roblox/executive-operations",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"shift_role_claim",shiftId,role})}),d=await r.json();if(!r.ok)throw new Error(d.error||"Role claim failed.");toast(role==="co_host"?"You claimed the co-host role.":"You claimed the overseer role.");loadHrShifts();window.rsRefreshShiftBoards?.()}catch(e){toast(e.message)}};
+ window.rsClaimShiftRole=async function(shiftId,role){try{const r=await fetch("/api/roblox/executive-operations",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"shift_role_claim",shiftId,role,timezoneOffsetMinutes:new Date().getTimezoneOffset()})}),d=await r.json();if(!r.ok)throw new Error(d.error||"Role claim failed.");toast(role==="co_host"?"You claimed the co-host role.":"You claimed the overseer role.");loadHrShifts();window.rsRefreshShiftBoards?.()}catch(e){toast(e.message)}};
  function addStaffingOnboarding(){const content=document.getElementById("content");if(!content||document.getElementById("rsStaffOnboarding"))return;content.insertAdjacentHTML("beforeend",'<section class="hr-panel" id="rsStaffOnboarding"><div class="hr-panel-head"><h3>🧭 Staffing & Operations Onboarding</h3><span class="pill">Department workflow</span></div><p class="muted">A structured path for welcoming, verifying, training, and activating new team members.</p><div class="onboard-board"><article class="onboard-stage"><b>01 · Intake & Verification</b><small>Confirm Roblox identity, group membership, rank, department, and required details.</small></article><article class="onboard-stage"><b>02 · Orientation & Training</b><small>Assign a mentor, share the correct handbook, explain expectations, and record training completion.</small></article><article class="onboard-stage"><b>03 · Activation & Follow-up</b><small>Confirm access, set the first quota or shift goal, check readiness, and schedule a follow-up review.</small></article></div><div class="hr-info" style="margin-top:12px">Recommended onboarding record: member · verified rank · assigned mentor · training status · access status · start date · next review date.</div></section>')}
  const prev=window.render;window.render=function(page="Dashboard"){const result=prev(page);if(page==="HR Dashboard"){if(!document.getElementById("rsHrShiftOversight")){const anchor=document.querySelector(".hr-workspace");if(anchor)anchor.insertAdjacentHTML("beforeend",'<section class="hr-panel"><div class="hr-panel-head"><h3>🗓 MR Shift Claim Oversight</h3><span class="pill">Live shared records</span></div><p class="muted">Review every MR hosted shift. Verified management members can claim an open co-host or overseer role; each role can only be claimed once.</p><div id="rsHrShiftOversight"><div class="empty">Loading…</div></div></section>')}loadHrShifts()}if(page==="Staffing")addStaffingOnboarding();return result};
  const open=window.rsOpenTool;if(typeof open==="function")window.rsOpenTool=function(page){const r=open(page);if(["Dashboard","Presidential Dashboard","HR Dashboard","MR Dashboard"].includes(page))addTeamPicture();if(page==="Staffing")addStaffingOnboarding();if(page==="HR Dashboard")loadHrShifts();if(page==="MR Shift Oversight"){window.rsOpenTool("HR Dashboard");setTimeout(loadHrShifts,0)}return r};
@@ -1170,7 +1179,21 @@ button,a,input,select{max-width:100%}
    const r=await fetch("/api/roblox/executive-operations",{credentials:"same-origin",cache:"no-store"}),d=await r.json();
    if(!r.ok)throw new Error(d.error||"Could not load shared shift records.");
    const rows=d.shifts||[];
-   box.innerHTML=rows.length?rows.map(s=>'<article class="hr-shift-card"><div class="hr-shift-head"><b>'+esc(s.shift_type)+' · '+esc(s.host_name||"MR member")+'</b><span class="pill '+(s.status==="Claimed"?"yellow":"")+'">'+esc(s.status||"Hosted")+'</span></div><small class="muted">'+esc(s.shift_date)+' · '+esc(s.time_slot)+' · '+esc(s.host_role||"")+'</small><div class="shift-meta"><span>Host: <b>'+esc(s.host_name||"—")+'</b></span><span>Co-host: <b>'+esc(s.co_host||"Unclaimed")+'</b></span><span>Overseer: <b>'+esc(s.overseer||"Unclaimed")+'</b></span></div><div class="hr-shift-role">'+(!s.co_host?'<button class="btn small" data-claim-shift="'+Number(s.id)+'" data-claim-role="co_host">Claim Co-host</button>':'<span class="pill">Co-host assigned</span>')+(!s.overseer?'<button class="btn secondary small" data-claim-shift="'+Number(s.id)+'" data-claim-role="overseer">Claim Overseer</button>':'<span class="pill">Overseer assigned</span>')+'</div></article>').join(""):'<div class="empty">No MR shift records yet.</div>';
+   const access=window.rsCurrentGroupAccess||{},roleName=String(access.roleName||state.rank||"").trim().toLowerCase();
+   const canCoHost=access.isMr===true||access.isHr===true||access.isPresidential===true||access.isPresidentOrAbove===true;
+   const canOversee=roleName==="staffing aspirant"||roleName==="store director";
+   box.innerHTML=rows.length?rows.map(s=>{
+    const match=String(s.time_slot||"").match(/(\\d{1,2}):(\\d{2})\\s*(AM|PM)/i);
+    let open=false,locked=false;
+    if(match&&/^\\d{4}-\\d{2}-\\d{2}$/.test(String(s.shift_date||""))){
+     let hour=Number(match[1])%12;if(match[3].toUpperCase()==="PM")hour+=12;
+     const starts=new Date(s.shift_date+"T"+String(hour).padStart(2,"0")+":"+match[2]+":00").getTime(),now=Date.now();
+     open=now>=starts-10*60*1000&&now<starts;locked=now>=starts;
+    }
+    const coAction=!s.co_host?(canCoHost?(open?'<button class="btn small" data-claim-shift="'+Number(s.id)+'" data-claim-role="co_host">Claim Co-Host</button>': '<span class="muted">'+(locked?"Co-Host locked":"Co-Host opens 10 min before")+'</span>'):''):'<span class="pill">Co-Host assigned</span>';
+    const overAction=!s.overseer?(canOversee?(open?'<button class="btn secondary small" data-claim-shift="'+Number(s.id)+'" data-claim-role="overseer">Claim Overseer</button>':'<span class="muted">'+(locked?"Overseer locked":"Overseer opens 10 min before")+'</span>'):''):'<span class="pill">Overseer assigned</span>';
+    return '<article class="hr-shift-card"><div class="hr-shift-head"><b>'+esc(s.shift_type)+' · '+esc(s.host_name||"MR member")+'</b><span class="pill">'+esc(s.status||"Hosted")+'</span></div><small class="muted">'+esc(s.shift_date)+' · '+esc(s.time_slot)+' · '+esc(s.host_role||"")+'</small><div class="shift-meta"><span>Host: <b>'+esc(s.host_name||"—")+'</b></span><span>Co-Host: <b>'+esc(s.co_host||"Unclaimed")+'</b></span><span>Overseer: <b>'+esc(s.overseer||"Unclaimed")+'</b></span></div><div class="hr-shift-role">'+coAction+overAction+'</div></article>';
+   }).join(""):'<div class="empty">No MR shift records yet.</div>';
   }catch(e){box.innerHTML='<div class="empty">'+esc(e.message)+'</div>'}
  }
  document.addEventListener("click",event=>{const button=event.target.closest("[data-claim-shift]");if(button)window.rsClaimShiftRole(Number(button.dataset.claimShift),button.dataset.claimRole)});
@@ -1180,7 +1203,7 @@ button,a,input,select{max-width:100%}
   const result=previous(page);
   if(page==="MR Dashboard"&&!document.getElementById("rsMrShiftBoard")){
    const target=document.getElementById("content");
-   if(target)target.insertAdjacentHTML("beforeend",'<section class="hr-panel" style="margin-top:14px"><div class="hr-panel-head"><h3>🤝 Shared MR Shift Board</h3><span class="pill">Management claims</span></div><p class="muted">Verified MR, HR, and Presidential members can claim an available co-host or overseer role. A role can only be claimed once.</p><div id="rsMrShiftBoard"><div class="empty">Loading…</div></div></section>');
+   if(target)target.insertAdjacentHTML("beforeend",'<section class="hr-panel" style="margin-top:14px"><div class="hr-panel-head"><h3>🤝 Shared MR Shift Board</h3><span class="pill">Management claims</span></div><p class="muted">Co-Host: verified MR and above. Overseer: Staffing Aspirant or Store Director. Both roles open 10 minutes before the shift and lock at its start.</p><div id="rsMrShiftBoard"><div class="empty">Loading…</div></div></section>');
   }
   if(page==="MR Dashboard")loadBoard("rsMrShiftBoard");
   if(page==="Staffing"&&!document.getElementById("rsStaffOnboarding")){
@@ -1204,14 +1227,17 @@ button,a,input,select{max-width:100%}
   }catch(e){toast(e.message)}
  };
  window.submitHostedShift=async function(){
-  const date=document.getElementById("hostShiftDate")?.value,slot=document.getElementById("hostShiftSlot")?.value,type=document.getElementById("hostShiftType")?.value;
-  const today=new Date();const todayValue=[today.getFullYear(),String(today.getMonth()+1).padStart(2,"0"),String(today.getDate()).padStart(2,"0")].join("-");
-  if(date!==todayValue)return toast("Hosted shifts can only be submitted for today.");
+  const slot=document.getElementById("hostShiftSlot")?.value,type=document.getElementById("hostShiftType")?.value;
+  const now=new Date(),date=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+  const button=document.querySelector(".rs-host-submit");
+  if(!slot)return toast("Please choose a shift time.");
+  if(button){button.disabled=true;button.textContent="Submitting…";}
   try{
-   const r=await fetch("/api/roblox/executive-operations",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"shift_log",shiftType:type,shiftDate:date,timeSlot:slot,details:"Hosted shift submitted for HR oversight."})});
+   const r=await fetch("/api/roblox/executive-operations",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"shift_log",shiftType:type,shiftDate:date,timeSlot:slot,details:"Hosted shift submitted for the shared management shift board."})});
    const d=await r.json();if(!r.ok)throw new Error(d.error||"Hosted shift could not be saved.");
-   toast("Hosted shift saved. Management members can now claim co-host and overseer.");render("Shift Center");
+   toast("Hosted shift saved. Co-Host and Overseer can claim during the 10-minute pre-start window.");render("Shift Center");window.rsRefreshShiftBoards?.();
   }catch(e){toast(e.message)}
+  finally{const current=document.querySelector(".rs-host-submit");if(current){current.disabled=false;current.textContent="🎤 Host this shift";}}
  };
 })();
 </script>
@@ -1291,7 +1317,7 @@ button,a,input,select{max-width:100%}
   else if(page==="MR Shift Oversight"){priorRender("HR Dashboard");const target=document.getElementById("rsHrShiftOversight");if(target)target.scrollIntoView({behavior:"smooth",block:"start"});}
   else priorRender(page);
   const content=document.getElementById("content");
-  if(page==="Shift Center"&&!document.getElementById("rsMrShiftBoard")){const panel=document.createElement("section");panel.className="hr-panel";panel.style.marginTop="14px";const heading=document.createElement("h3");heading.textContent="🤝 Shared MR Shift Board";panel.appendChild(heading);const note=document.createElement("p");note.className="muted";note.textContent="Verified management members can claim an open co-host or overseer role. Each role can only be claimed once.";panel.appendChild(note);const board=document.createElement("div");board.id="rsMrShiftBoard";panel.appendChild(board);content.appendChild(panel);window.rsRefreshShiftBoards?.()}
+  if(page==="Shift Center"&&!document.getElementById("rsMrShiftBoard")){const panel=document.createElement("section");panel.className="hr-panel";panel.style.marginTop="14px";const heading=document.createElement("h3");heading.textContent="🤝 Shared MR Shift Board";panel.appendChild(heading);const note=document.createElement("p");note.className="muted";note.textContent="Co-Host: verified MR and above. Overseer: Staffing Aspirant or Store Director. Both roles open 10 minutes before the shift and lock at its start.";panel.appendChild(note);const board=document.createElement("div");board.id="rsMrShiftBoard";panel.appendChild(board);content.appendChild(panel);window.rsRefreshShiftBoards?.()}
   if(content&&!content.querySelector(".rs-workspace-back"))content.insertAdjacentHTML("afterbegin",'<button class="btn secondary rs-workspace-back" style="margin:0 0 12px" id="rsWorkspaceBack">← Back to dashboard features</button>');
   renderTeamPicture();
  };

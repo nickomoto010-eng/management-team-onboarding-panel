@@ -14,7 +14,9 @@ module.exports=async function(req,res){
   const userName=clean(session.profile.name||session.profile.username||"Roblox User",64);
   const isPresident=access.isPresidentOrAbove===true;
   const isMr=access.isMr===true;
-  if(req.method==="GET"&&!isPresident&&!isMr)return send(res,403,{error:"This operations feed is available to MR and President-rank members."});
+  const isHr=access.isHr===true;
+  const isManagementMember=isMr||isHr||access.isPresidential===true;
+  if(req.method==="GET"&&!isPresident&&!isMr&&!isHr)return send(res,403,{error:"This operations feed is available to verified MR, HR, and Presidential members."});
   const base=required("SUPABASE_URL").replace(/\/+$/,"");
   const key=required("SUPABASE_SERVICE_ROLE_KEY");
   const headers={apikey:key,Authorization:"Bearer "+key,Accept:"application/json","Content-Type":"application/json"};
@@ -29,6 +31,13 @@ module.exports=async function(req,res){
    return request("management_activity_logs",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(row)});
   };
   if(req.method==="GET"){
+   if(isHr&&!isPresident){
+    const [shifts,quotas]=await Promise.all([
+     request("management_shift_logs?select=*&order=shift_date.desc,created_at.desc&limit=200"),
+     request("management_quota_records?select=user_id,username,role_name,quota_week,normal_progress,alternative_progress,updated_at&order=updated_at.desc&limit=500")
+    ]);
+    return send(res,200,{shifts,quotas,viewerRole:access.roleName});
+   }
    if(!isPresident){
     const [requests,shifts]=await Promise.all([
      request("management_mr_requests?select=id,request_type,start_date,end_date,reason,status,review_note,created_at,reviewed_at&requester_id=eq."+encodeURIComponent(userId)+"&order=created_at.desc&limit=30"),
@@ -52,6 +61,17 @@ module.exports=async function(req,res){
    return send(res,200,{logs:combinedLogs,requests,shifts,applications,quotas,viewerRole:access.roleName});
   }
   const body=bodyObject(req.body),action=clean(body.action,40);
+  if(action==="shift_role_claim"){
+   if(!isManagementMember)return send(res,403,{error:"Only verified Random Supermarket management members can claim shift roles."});
+   const shiftId=Number(body.shiftId),role=body.role==="co_host"?"co_host":body.role==="overseer"?"overseer":"";
+   if(!Number.isInteger(shiftId)||shiftId<1||!role)return send(res,400,{error:"Choose a valid shift and role."});
+   const claimQuery=new URLSearchParams({id:"eq."+shiftId,[role]:"eq.",select:"id,host_id,host_name,shift_type,shift_date,time_slot,co_host,overseer"});
+   const claimed=await request("management_shift_logs?"+claimQuery.toString(),{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({[role]:userName})});
+   if(!Array.isArray(claimed)||!claimed.length)return send(res,409,{error:"That shift role has already been claimed. Refresh the shift list."});
+   const item=claimed[0];
+   await writeLog(role==="co_host"?"Shift co-host claimed":"Shift overseer claimed","Management",item.host_name,"Claimed",item.shift_type+" · "+item.shift_date+" · "+item.time_slot+" · "+userName);
+   return send(res,200,{shift:item,claimedRole:role});
+  }
   if(action==="mr_request"){
    if(!isMr)return send(res,403,{error:"Only verified MR members can submit these requests."});
    const type=body.requestType==="loa"?"Leave of absence":body.requestType==="quota_exemption"?"Quota exemption":"";

@@ -59,7 +59,16 @@ async function getGroupAccess(userId){
  if(hr<0)throw new Error('Could not find the exact group role "Staffing Department" in the Roblox role list.');
 
  // Roblox returns group roles in highest-to-lowest role order.
- const isAtOrAbove=thresholdIndex=>roleIndex<=thresholdIndex;
- return {id:groupId,name:"Random Supermarket",verified:true,isStaff:isAtOrAbove(assistant),isManagement:isAtOrAbove(manager),isHrOrAbove:isAtOrAbove(hr),roleName,rank:Number(role.rank||0),roleOrder:roleIndex};
+ // Use Roblox's numeric rank values for access checks. The API's role-list
+ // order is not a reliable permission boundary and can differ from rank order.
+ const memberRank=Number(role.rank);
+ const assistantRank=Number(roles[assistant].rank);
+ const managerRank=Number(roles[manager].rank);
+ const hrRank=Number(roles[hr].rank);
+ if(![memberRank,assistantRank,managerRank,hrRank].every(Number.isFinite)){
+  throw new Error("Roblox returned an invalid numeric rank for the member or access threshold roles.");
+ }
+ const isAtOrAbove=thresholdRank=>memberRank>=thresholdRank;
+ return {id:groupId,name:"Random Supermarket",verified:true,isStaff:isAtOrAbove(assistantRank),isManagement:isAtOrAbove(managerRank),isHrOrAbove:isAtOrAbove(hrRank),roleName,rank:memberRank,roleOrder:roleIndex};
 }
 module.exports={crypto,OAUTH,GROUP_ID,required,b64,signed,unsign,cookie,clearCookie,cookies,encrypt,decrypt,redirectUri,roblox,openCloud,getGroupAccess};

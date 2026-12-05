@@ -1197,14 +1197,14 @@ button,a,input,select{max-width:100%}
   window.rsVerifiedProfile=profile||{};
   // Roblox OAuth also supplies profile.avatar as the user's picture URL.
   window.rsRobloxAvatarUrl=profile?.avatarHeadshotUrl||profile?.avatar||profile?.picture||"";
-  window.rsVerifiedName=profile?.displayName||profile?.name||profile?.username||window.rsVerifiedName||"Roblox User";
+  window.rsVerifiedName=profile?.username||profile?.displayName||profile?.name||window.rsVerifiedName||"Roblox User";
   window.rsVerifiedRole=window.rsCurrentGroupAccess?.roleName||window.rsVerifiedRole||"";
   const smallAvatar=document.getElementById("profileAvatar");
   if(smallAvatar&&window.rsRobloxAvatarUrl)smallAvatar.innerHTML='<img src="'+window.rsRobloxAvatarUrl+'" alt="Circular Roblox profile avatar" onerror="this.parentElement.innerHTML=\'<span>👤</span>\'">';
   const userLabel=document.getElementById("userLabel");if(userLabel)userLabel.textContent=window.rsVerifiedName;
   const rankLabel=document.getElementById("rankLabel");if(rankLabel)rankLabel.textContent="👑 "+(window.rsVerifiedRole||"Random Supermarket Member");
   const avatar=document.querySelector(".rs-avatar");
-  if(avatar&&window.rsRobloxAvatarUrl)avatar.innerHTML='<img src="'+window.rsRobloxAvatarUrl+'" alt="Roblox profile avatar" onerror="this.style.display=\\'none\\';this.nextElementSibling.style.display=\\'grid\\'"><span class="rs-avatar-fallback" style="display:none">👤</span>';
+  if(avatar)avatar.innerHTML=window.rsRobloxAvatarUrl?'<img src="'+window.rsRobloxAvatarUrl+'" alt="Roblox profile avatar" onerror="this.style.display=\\'none\\';this.nextElementSibling.style.display=\\'grid\\'"><span class="rs-avatar-fallback" style="display:none">👤</span>':'<span class="rs-avatar-fallback" style="display:grid">👤</span>';
   const name=document.querySelector(".rs-profile h2");if(name)name.textContent=window.rsVerifiedName;
  };
  window.rsApplyDashboardVisibility();

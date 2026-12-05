@@ -36,14 +36,16 @@ module.exports=async function(req,res){
     ]);
     return send(res,200,{requests,shifts,viewerRole:access.roleName});
    }
-   const [logs,requests,shifts,applications,quotas]=await Promise.all([
+   const [logs,legacyAudit,requests,shifts,applications,quotas]=await Promise.all([
     request("management_activity_logs?select=*&order=created_at.desc&limit=150"),
+    request("presidential_audit_logs?select=id,actor_id,actor_name,actor_role,event_type,target,details,created_at&order=created_at.desc&limit=100"),
     request("management_mr_requests?select=*&order=created_at.desc&limit=150"),
     request("management_shift_logs?select=*&order=created_at.desc&limit=150"),
     request("applications?select=id,application_type,roblox_user_id,roblox_username,discord_username,status,created_at&order=created_at.desc&limit=200"),
     request("management_quota_records?select=user_id,username,role_name,quota_week,normal_progress,alternative_progress,updated_at&order=updated_at.desc&limit=500")
    ]);
-   return send(res,200,{logs,requests,shifts,applications,quotas,viewerRole:access.roleName});
+   const combinedLogs=[...logs,...legacyAudit.map(item=>({...item,department:"Presidential",status:"Recorded"}))].sort((x,y)=>new Date(y.created_at)-new Date(x.created_at)).slice(0,200);
+   return send(res,200,{logs:combinedLogs,requests,shifts,applications,quotas,viewerRole:access.roleName});
   }
   const body=bodyObject(req.body),action=clean(body.action,40);
   if(action==="mr_request"){

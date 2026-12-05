@@ -391,4 +391,89 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
 })();
 </script>
 
+
+<style>
+/* RS V2 visual refresh — based on the supplied dashboard reference */
+:root{--rs-glow:#168bff;--rs-cyan:#25dfff;--rs-deep:#020a28;--rs-panel:#061c55}
+body{background:radial-gradient(ellipse at 58% 0%,#0b54b9 0%,#061947 38%,#020824 100%);background-attachment:fixed}
+.app{grid-template-columns:238px minmax(0,1fr);gap:0}
+.side{position:sticky;top:0;height:100vh;overflow:auto;background:linear-gradient(180deg,#03123dF5,#020a2bf5);border-right:1px solid #168bff;box-shadow:8px 0 32px #006dff25;padding:18px 13px}
+.brand{padding:8px 4px 22px}.brand .cart{font-size:48px;text-shadow:0 0 22px #00baff}.brand h1{font-size:21px;letter-spacing:.5px;color:#eaf8ff;text-shadow:0 0 15px #168bff}
+nav{gap:7px}nav button{padding:12px 13px;border-radius:13px;font-weight:650;color:#e3eeff;border:1px solid transparent}
+nav button.active,nav button:hover{background:linear-gradient(100deg,#087dffbb,#04caff44);border-color:#54dfff;box-shadow:0 0 20px #008cff77}
+main{padding:16px 18px 24px;min-width:0}
+main>.top{margin:0 0 12px;padding:11px 16px;border:1px solid #168bff;border-radius:18px;background:linear-gradient(100deg,#061b53ed,#073a8cdd);box-shadow:0 0 24px #007bff33}
+main>.top .welcome{border:0;background:transparent;padding:0;border-radius:0;font-weight:750;color:#effaff}
+main>.top .profile{padding:0 4px;color:#eaf5ff}
+main>.hero{display:none!important}
+#content{min-width:0}
+.rs-v2{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:13px}
+.rs-v2-main{min-width:0}
+.rs-v2-hero{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(210px,32%);gap:17px;align-items:center;min-height:190px;padding:18px 20px;margin-bottom:13px;border:1px solid #238fff;border-radius:22px;background:linear-gradient(105deg,#073f9eee,#071b55ee 62%,#0754a5cc);box-shadow:0 0 25px #007bff55,inset 0 0 25px #31cfff18;overflow:hidden;position:relative}
+.rs-v2-hero:after{content:"";position:absolute;right:0;top:0;width:42%;height:100%;background:radial-gradient(ellipse at 70% 45%,#24aaff55,transparent 65%);pointer-events:none}
+.rs-v2-avatar{width:136px;height:136px;border-radius:50%;display:grid;place-items:center;font-size:62px;background:radial-gradient(circle,#2466b9,#06143e 70%);border:4px solid #51dfff;box-shadow:0 0 0 7px #148bff33,0 0 28px #05baff99;z-index:1}
+.rs-v2-welcome{z-index:1;min-width:0}.rs-v2-welcome small{color:#c3e5ff;font-size:15px}.rs-v2-welcome h2{font-size:clamp(25px,3vw,39px);line-height:1.08;margin:2px 0 8px;overflow-wrap:anywhere}.rs-v2-welcome p{margin:5px 0;color:#cce4ff}.rs-v2-role{display:inline-block;padding:7px 15px;border:1px solid #42cfff;border-radius:24px;background:linear-gradient(90deg,#087dff,#0642a3);font-weight:800;box-shadow:0 0 16px #008dff88}
+.rs-v2-clock{z-index:1;padding:15px;border:1px solid #42cfff;border-radius:18px;background:#031947bb;box-shadow:0 0 17px #009dff55}.rs-v2-clock label{font-size:12px;color:#b9dcff}.rs-v2-clock strong{display:block;font-size:29px;line-height:1.3;margin:5px 0}.rs-v2-clock small{color:#c8e1ff}
+.rs-v2-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin-bottom:13px}
+.rs-v2-stat{display:flex;align-items:center;gap:12px;min-width:0;padding:15px;border:1px solid #228bff;border-radius:18px;background:linear-gradient(145deg,#0b3c91,#061947);box-shadow:0 0 18px #007bff35}
+.rs-v2-stat .symbol{font-size:35px;color:#48dfff;text-shadow:0 0 14px #00baff}.rs-v2-stat small{display:block;color:#c1dcff}.rs-v2-stat b{font-size:27px;line-height:1.2;display:block;overflow-wrap:anywhere}
+.rs-v2-panel{padding:15px;border:1px solid #168bff;border-radius:19px;background:linear-gradient(145deg,#092c70ed,#04143fed);box-shadow:0 0 18px #006dff35;min-width:0;margin-bottom:13px}
+.rs-v2-panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:11px}.rs-v2-panel-head h3{margin:0;font-size:18px}
+.rs-v2-team{display:flex;gap:11px;overflow:auto;padding:5px 2px 9px;scrollbar-width:thin}
+.rs-v2-person{flex:0 0 112px;text-align:center;padding:9px 7px;border:1px solid #1b75cb;border-radius:15px;background:#061b4b}
+.rs-v2-person .person-avatar{width:65px;height:65px;margin:0 auto 7px;border-radius:50%;display:grid;place-items:center;font-size:30px;border:3px solid #32cfff;background:radial-gradient(circle,#1c62b4,#04143b);box-shadow:0 0 13px #009cff77}
+.rs-v2-person b{display:block;font-size:12px;overflow-wrap:anywhere}.rs-v2-person small{display:inline-block;margin-top:5px;padding:3px 8px;border-radius:20px;background:#0754a5;border:1px solid #35bfff;font-size:10px}
+.rs-v2-lower{display:grid;grid-template-columns:1.15fr 1fr .85fr;gap:11px}
+.rs-v2-books{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rs-v2-book,.rs-v2-action{min-width:0;padding:12px;border:1px solid #247bd0;border-radius:13px;background:linear-gradient(145deg,#0b4ba5,#061b4b);text-align:center}
+.rs-v2-book b{display:block;font-size:12px;margin-top:5px}.rs-v2-book span{font-size:25px}
+.rs-v2-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rs-v2-action{min-height:82px;color:white;font-weight:700}.rs-v2-action span{display:block;font-size:26px;margin-bottom:4px}
+.rs-v2-side{min-width:0}.rs-v2-side .rs-v2-panel{height:auto}
+.rs-v2-quota{display:flex;align-items:center;gap:12px}.rs-v2-ring{width:92px;height:92px;flex:0 0 92px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#22dfff var(--progress),#12366d 0);position:relative;font-size:20px;font-weight:900}.rs-v2-ring:before{content:"";position:absolute;inset:9px;border-radius:50%;background:#071b4a}.rs-v2-ring span{z-index:1}
+.rs-v2-quota-list{min-width:0;flex:1}.rs-v2-quota-row{font-size:12px;padding:5px 0;border-bottom:1px solid #174b91;display:flex;justify-content:space-between;gap:5px}
+.rs-v2-info{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #174b91;font-size:12px}
+.rs-v2-status{display:block;text-align:center;margin-top:10px;padding:7px;border-radius:20px;background:#064b50;color:#6dffda;border:1px solid #18d99b;font-size:12px;font-weight:800}
+@media(max-width:1150px){.rs-v2{grid-template-columns:1fr}.rs-v2-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.rs-v2-side .rs-v2-panel{margin:0}.rs-v2-lower{grid-template-columns:repeat(2,minmax(0,1fr))}.rs-v2-lower .rs-v2-panel:last-child{grid-column:1/-1}}
+@media(max-width:700px){.app{display:block}.side{position:sticky;height:auto;top:0;z-index:10;padding:7px 9px;border-right:0;border-bottom:1px solid #168bff}.brand,.side-note{display:none}nav{display:flex;overflow-x:auto;gap:5px}nav button{white-space:nowrap;flex:0 0 auto;padding:9px 11px;font-size:12px}.side{background:#03133ff5}main{padding:10px}.rs-v2-hero{grid-template-columns:76px minmax(0,1fr);padding:13px;gap:12px;min-height:0}.rs-v2-avatar{width:70px;height:70px;font-size:33px}.rs-v2-welcome h2{font-size:22px}.rs-v2-welcome small{font-size:12px}.rs-v2-welcome p{font-size:11px}.rs-v2-role{font-size:11px;padding:5px 9px}.rs-v2-clock{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:9px 12px}.rs-v2-clock strong{font-size:20px;margin:0}.rs-v2-clock small{font-size:10px}.rs-v2-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.rs-v2-stat{padding:10px;gap:8px}.rs-v2-stat .symbol{font-size:24px}.rs-v2-stat b{font-size:19px}.rs-v2-stat small{font-size:10px}.rs-v2-side{grid-template-columns:1fr}.rs-v2-lower{grid-template-columns:1fr}.rs-v2-lower .rs-v2-panel:last-child{grid-column:auto}.rs-v2-panel{padding:12px}.rs-v2-panel-head h3{font-size:16px}.rs-v2-person{flex-basis:98px}.rs-v2-person .person-avatar{width:56px;height:56px}.main>.top{gap:8px}}
+</style>
+<script>
+(function(){
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ function renderClock(){
+  const el=document.getElementById("rsV2Time");if(!el)return;
+  el.textContent=new Intl.DateTimeFormat("en-PH",{hour:"numeric",minute:"2-digit",hour12:true,timeZone:"Asia/Manila"}).format(new Date());
+  const date=document.getElementById("rsV2Date");if(date)date.textContent=new Intl.DateTimeFormat("en-PH",{month:"short",day:"numeric",year:"numeric",timeZone:"Asia/Manila"}).format(new Date());
+ }
+ window.dashboard=function(){
+  const name=esc(window.rsVerifiedName||state.user||"Roblox User");
+  const role=esc(window.rsVerifiedRole||state.rank||"Management");
+  const normal=Number(pct("normal")||0), alt=Number(pct("alt")||0);
+  const rankRules=quotaRules[state.rank]||{normal:[],alt:[]};
+  const reqs=rankRules.normal.map((r,i)=>'<div class="rs-v2-quota-row"><span>✓ '+esc(r[0])+'</span><b>'+Math.min(getVal("normal",i),r[3])+'/'+r[3]+'</b></div>').join("");
+  const avatar= name.slice(0,1).toUpperCase();
+  return '<div class="rs-v2"><div class="rs-v2-main">'+
+   '<section class="rs-v2-hero"><div class="rs-v2-avatar">👤</div><div class="rs-v2-welcome"><small>Welcome back,</small><h2>'+name+' <span style="color:#27dfff">✓</span></h2><span class="rs-v2-role">👑 '+role+'</span><p><i>“Together, we make Random Supermarket better.”</i></p></div><div class="rs-v2-clock"><div><label>◷ Current Time</label><strong id="rsV2Time">--:--</strong><small id="rsV2Date">Philippine Time (PHT)</small></div><small>🇵🇭 PHT</small></div></section>'+
+   '<div class="rs-v2-stats"><div class="rs-v2-stat"><span class="symbol">🛒</span><div><small>Shift Claims</small><b>'+state.claims.length+'</b><small>Saved in this browser</small></div></div><div class="rs-v2-stat"><span class="symbol">◷</span><div><small>Time in Game</small><b>—</b><small>Not connected</small></div></div><div class="rs-v2-stat"><span class="symbol">⭐</span><div><small>Quota Completion</small><b>'+normal+'%</b><small>Resets weekly</small></div></div></div>'+
+   '<section class="rs-v2-panel"><div class="rs-v2-panel-head"><h3>👑 Management Team</h3><button class="btn small" onclick="go(\'Management Team\')">View All →</button></div><div class="rs-v2-team"><div class="rs-v2-person"><div class="person-avatar">👤</div><b>'+name+'</b><small>'+role+'</small></div><div class="rs-v2-person" style="display:grid;place-content:center"><div class="person-avatar">👥</div><b>Team Directory</b><small>Connect to load</small></div></div></section>'+
+   '<div class="rs-v2-lower"><section class="rs-v2-panel"><div class="rs-v2-panel-head"><h3>📖 Handbooks & Resources</h3><button class="btn small" onclick="go(\'Handbooks\')">View All →</button></div><div class="rs-v2-books"><div class="rs-v2-book"><span>📄</span><b>Staff Handbook</b></div><div class="rs-v2-book"><span>👑</span><b>Management Handbook</b></div><div class="rs-v2-book"><span>👥</span><b>Staffing Handbook</b></div><div class="rs-v2-book"><span>🛡</span><b>HR Handbook</b></div></div></section>'+
+   '<section class="rs-v2-panel"><div class="rs-v2-panel-head"><h3>⚡ Quick Actions</h3></div><div class="rs-v2-actions"><button class="rs-v2-action" onclick="go(\'Handbooks\')"><span>📖</span>View Handbook</button><button class="rs-v2-action" onclick="go(\'My Quota\')"><span>☑</span>Check Quota</button><button class="rs-v2-action" onclick="go(\'Reports\')"><span>📊</span>View Reports</button><button class="rs-v2-action" onclick="go(\'Settings\')"><span>⚙</span>Open Settings</button></div></section>'+
+   '<section class="rs-v2-panel"><div class="rs-v2-panel-head"><h3>🖥 System Info</h3></div><div class="rs-v2-info"><span>Dashboard</span><b>Online</b></div><div class="rs-v2-info"><span>Quota data</span><b>Local demo</b></div><div class="rs-v2-info"><span>Roblox account</span><b>'+(window.rsVerifiedName?"Verified":"Checking")+'</b></div><span class="rs-v2-status">● Interface Operational</span></section></div>'+
+   '</div><aside class="rs-v2-side"><section class="rs-v2-panel"><div class="rs-v2-panel-head"><h3>🗓 This Week</h3><small>My quota</small></div><div class="rs-v2-quota"><div class="rs-v2-ring" style="--progress:'+normal+'%"><span>'+normal+'%</span></div><div class="rs-v2-quota-list">'+(reqs||'<small class="muted">No quota requirements configured for this rank.</small>')+'</div></div><div class="notice">Normal and alternative quota are tracked separately.</div><button class="btn small" style="width:100%" onclick="go(\'My Quota\')">Open Weekly Quota →</button></section>'+
+   '<section class="rs-v2-panel"><div class="rs-v2-panel-head"><h3>📢 Announcements</h3></div><div class="rs-v2-info"><span>Weekly quota reminder</span><b class="pill">Pinned</b></div><div class="rs-v2-info"><span>Alternative quota needs HR approval</span></div><div class="rs-v2-info"><span>Welcome to RS Management</span></div></section>'+
+   '<section class="rs-v2-panel"><div class="rs-v2-panel-head"><h3>🔐 Department Access</h3></div><div class="rs-v2-info"><span>MR Management</span><b>Role-gated</b></div><div class="rs-v2-info"><span>HR Management</span><b>Role-gated</b></div><small class="muted">Access appears when Roblox group verification confirms your role.</small></section></aside></div>';
+ };
+ const oldRender=window.render;
+ window.render=function(p="Dashboard"){
+  const hero=document.querySelector("main>.hero");
+  if(hero)hero.classList.toggle("hidden",p==="Dashboard");
+  oldRender(p);
+  if(p==="Dashboard"){renderClock();}
+ };
+ document.addEventListener("DOMContentLoaded",renderClock);
+ renderClock();
+ setInterval(renderClock,30000);
+})();
+</script>
+
 </body></html>

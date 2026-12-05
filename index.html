@@ -1196,7 +1196,7 @@ button,a,input,select{max-width:100%}
  window.rsSetRobloxProfile=function(profile){
   window.rsVerifiedProfile=profile||{};
   window.rsRobloxAvatarUrl=profile?.avatarHeadshotUrl||"";
-  window.rsVerifiedName=profile?.name||profile?.username||window.rsVerifiedName||"Roblox User";
+  window.rsVerifiedName=profile?.displayName||profile?.name||profile?.username||window.rsVerifiedName||"Roblox User";
   window.rsVerifiedRole=window.rsCurrentGroupAccess?.roleName||window.rsVerifiedRole||"";
   const smallAvatar=document.getElementById("profileAvatar");
   if(smallAvatar&&window.rsRobloxAvatarUrl)smallAvatar.innerHTML='<img src="'+window.rsRobloxAvatarUrl+'" alt="Circular Roblox profile avatar" onerror="this.parentElement.innerHTML=\'<span>👤</span>\'">';

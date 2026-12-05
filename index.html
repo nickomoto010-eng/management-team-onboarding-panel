@@ -120,6 +120,7 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
     updateAuthBar();
   };
   function updateAuthBar(){
+    window.rsCurrentGroupAccess=groupAccess;
     const status=document.getElementById("robloxAuthStatus"),login=document.getElementById("robloxLogin"),logout=document.getElementById("robloxLogout");
     if(!status)return;
     if(robloxUser){status.textContent=robloxUser.name+" (@"+(robloxUser.username||"unknown")+") · "+(groupAccess?.roleName||"Group role not verified");login.classList.add("hidden");logout.classList.remove("hidden");document.getElementById("robloxAuthBar")?.classList.add("hidden");}

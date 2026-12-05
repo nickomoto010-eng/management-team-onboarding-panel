@@ -4,7 +4,7 @@ export default async function handler(req,res){
   try{
     const get=async url=>{const r=await fetch(url,{headers:{Accept:"application/json"}});if(!r.ok)throw new Error("Roblox API returned "+r.status);return r.json();};
     const roleData=await get("https://groups.roblox.com/v1/groups/"+GROUP_ID+"/roles");
-    const roles=(roleData.roles||[]).filter(r=>Number(r.rank)>=Number((roleData.roles||[]).find(x=>x.name==="Store Manager")?.rank??255));
+    const roles=(roleData.roles||[]).filter(r=>Number(r.rank)>=Number((roleData.roles||[]).find(x=>x.name==="Store Assistant")?.rank??255));
     const people=new Map();
     for(const role of roles){
       let cursor="";

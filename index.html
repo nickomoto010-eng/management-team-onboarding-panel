@@ -165,36 +165,50 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
 
 
 <script>
-/* Enforce minimum Store Assistant access using server-verified Roblox group data. */
+/* Enforce access using the live Roblox session; distinguish login from group-verification errors. */
 (function(){
-  const baseRender=window.render;
-  const nav=document.getElementById("nav");
-  const baseGo=window.go;
-  let verifiedStaff=false, roleName="";
-  function denied(){
-    const authBar=document.getElementById("robloxAuthBar");
-    document.getElementById("content").innerHTML='<div class="card"><h2>🔒 Dashboard Access Restricted</h2><p>You must be a verified member of Random Supermarket with the <b>Store Assistant</b> rank or higher to access this dashboard.</p><p class="muted">Sign in with the Roblox account that holds your group rank. Accounts below Store Assistant and non-members cannot access the management panel.</p><button class="btn" onclick="document.getElementById(\'robloxLogin\')?.click()">Sign in with Roblox</button></div>';
-    if(authBar)document.getElementById("content").prepend(authBar);
-    document.getElementById("heroTitle").textContent="Access Restricted";
-    document.getElementById("heroDesc").textContent="Verified Store Assistant rank or higher is required.";
-    nav.querySelectorAll("button[data-page]").forEach(b=>b.classList.add("hidden"));
+ const baseRender=window.render, nav=document.getElementById("nav");
+ let verifiedStaff=false, verificationFinished=false, roleName="", verificationError="";
+ function denied(){
+  const authBar=document.getElementById("robloxAuthBar");
+  const title=verificationFinished?"Group access could not be verified":"Checking Roblox access…";
+  const detail=verificationError
+   ? '<p class="muted">Verification detail: '+String(verificationError).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))+'</p>'
+   : '<p class="muted">Your Roblox session is being checked. You do not need to sign in again while it is valid.</p>';
+  document.getElementById("content").innerHTML='<div class="card"><h2>🔒 '+title+'</h2><p>Access requires a verified Random Supermarket member with Store Assistant rank or higher.</p>'+detail+(verificationFinished?'<button class="btn" onclick="window.rsRefreshAccess()">Retry verification</button>':'')+'</div>';
+  if(authBar)document.getElementById("content").prepend(authBar);
+  document.getElementById("heroTitle").textContent="Access Verification";
+  document.getElementById("heroDesc").textContent="Checking your Roblox group membership and rank.";
+  nav.querySelectorAll("button[data-page]").forEach(b=>b.classList.add("hidden"));
+ }
+ async function refreshAccess(){
+  verificationFinished=false; verificationError=""; verifiedStaff=false; denied();
+  try{
+   const response=await fetch("/api/auth/roblox/me",{credentials:"same-origin",cache:"no-store"});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(data.detail||data.error||"Roblox session is not available. Please sign in once.");
+   if(!data.authenticated)throw new Error("Your Roblox session has expired. Sign in once to reconnect.");
+   if(!data.group||data.group.verified!==true)throw new Error(data.detail||data.error||"Roblox group membership could not be verified. Check the Open Cloud API key and group:read permission.");
+   if(data.group.isStaff!==true)throw new Error("Your verified group rank ("+(data.group.roleName||"Unknown")+") is below Store Assistant.");
+   verifiedStaff=true; roleName=data.group.roleName||"";
+   const profile=data.profile||{};
+   const userLabel=document.getElementById("userLabel");
+   if(userLabel)userLabel.textContent=profile.name||profile.username||"Roblox User";
+   const rankLabel=document.getElementById("rankLabel");
+   if(rankLabel)rankLabel.textContent="🏷 "+roleName;
+   nav.querySelectorAll("button[data-page]").forEach(b=>b.classList.remove("hidden"));
+   verificationFinished=true;
+   baseRender("Dashboard");
+  }catch(e){
+   verificationError=e.message||"Unknown verification error";
+   verificationFinished=true; denied();
   }
-  function enforce(p){
-    if(!verifiedStaff){denied();return false}
-    return true;
-  }
-  window.render=function(p="Dashboard"){if(!enforce(p))return;baseRender(p)};
-  window.go=function(p){if(!enforce(p))return;baseGo(p)};
-  window.rsGetSessionResponse()
-    .then(r=>r.ok?r.json():null).then(data=>{
-      verifiedStaff=!!(data&&data.authenticated&&data.group&&data.group.verified===true&&data.group.isStaff===true);
-      roleName=data?.group?.roleName||"";
-      if(verifiedStaff){
-        nav.querySelectorAll("button[data-page]").forEach(b=>b.classList.remove("hidden"));
-        document.getElementById("rankLabel").textContent="🏷 "+roleName;
-        baseRender("Dashboard");
-      }else denied();
-    }).catch(denied);
+ }
+ window.rsRefreshAccess=refreshAccess;
+ window.render=function(p="Dashboard"){if(!verifiedStaff){denied();return}baseRender(p)};
+ const priorGo=window.go;
+ window.go=function(p){if(!verifiedStaff){denied();return}priorGo(p)};
+ refreshAccess();
 })();
 </script>
 

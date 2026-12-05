@@ -18,6 +18,6 @@ module.exports=async function(req,res){
   url.searchParams.set("state",state);
   url.searchParams.set("code_challenge",challenge);
   url.searchParams.set("code_challenge_method","S256");
-  return res.status(200).json({authorizationUrl:url.toString()});
+  return res.status(200).json({authorizationUrl:url.toString(),state,codeVerifier:verifier,clientId,redirectUri:callbackUrl});
  }catch(e){return res.status(500).json({error:e.message||"Could not start Roblox sign-in."});}
 };

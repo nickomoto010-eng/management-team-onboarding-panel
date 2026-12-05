@@ -7,7 +7,7 @@ module.exports=async function(req,res){
   const session=decrypt(cookies(req).mtp_session);
   if(!session||!session.profile?.id)return send(res,401,{error:"Roblox sign-in required."});
   const access=await getGroupAccess(session.profile.id);
-  if(!access.verified||!access.isPresidential)return send(res,403,{error:"Presidential Team access is required for audit logs."});
+  if(!access.verified||!access.isPresidentOrAbove)return send(res,403,{error:"President rank and above is required for executive audit logs."});
   const base=required("SUPABASE_URL").replace(/\/+$/,"");
   const key=required("SUPABASE_SERVICE_ROLE_KEY");
   const endpoint=base+"/rest/v1/presidential_audit_logs";

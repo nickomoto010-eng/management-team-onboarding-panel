@@ -96,12 +96,13 @@ async function getGroupAccess(userId){
  const director=findRole("Store Director");
  const assistantRank=Number(assistant?.rank),directorRank=Number(director?.rank);
  const hasValidMrThreshold=Number.isFinite(memberRank)&&Number.isFinite(assistantRank)&&Number.isFinite(directorRank)&&assistantRank<=directorRank;
- const presidentialRoles=new Set(["vice president","president","vice chairman","chairman","store chairman"]);
+ const presidentialRoles=new Set(["vice president","president","vice chairman","chairman","store chairman","chief executive officer","chief administrative officer","chief operating officer"]);
  const hrDashboardRoles=new Set(["senior executive staffing","staffing department"]);
- const isPresidentOrAbove=presidentialRoles.has(normalizedRole);
- const isPresidential=presidentialRoles.has(normalizedRole);
- const isMr=hasValidMrThreshold&&memberRank>=assistantRank&&memberRank<=directorRank;
- const isHr=hrDashboardRoles.has(normalizedRole);
+ const memberRoleNames=new Set([normalizedRole,...uniqueRoles.map(role=>String(role.name||"").trim().toLowerCase())]);
+ const isPresidentOrAbove=[...presidentialRoles].some(name=>memberRoleNames.has(name));
+ const isPresidential=isPresidentOrAbove;
+ const isMr=hasValidMrThreshold&&uniqueRoles.some(role=>{const rank=Number(role.rank);return Number.isFinite(rank)&&rank>=assistantRank&&rank<=directorRank;});
+ const isHr=[...hrDashboardRoles].some(name=>memberRoleNames.has(name));
  // A confirmed member of this group may enter the staff portal. Individual
  // dashboard permissions remain separately restricted by isMr/isHr/isPresidential.
  return {

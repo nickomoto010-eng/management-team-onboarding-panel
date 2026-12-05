@@ -89,8 +89,8 @@ module.exports=async function(req,res){
    if(!shift)return send(res,404,{error:"That shift could not be found."});
    if(String(shift.host_id)===userId)return send(res,403,{error:"The shift host cannot claim their own supporting role."});
    if(shift[role])return send(res,409,{error:"That shift role has already been claimed."});
-   const slotStart=String(shift.time_slot||"").match(/(\\d{1,2}):(\\d{2})\\s*(AM|PM)/i);
-   if(!slotStart||!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(shift.shift_date||"")))return send(res,400,{error:"This shift has an invalid date or time slot."});
+   const slotStart=String(shift.time_slot||"").match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+   if(!slotStart||!/^\d{4}-\d{2}-\d{2}$/.test(String(shift.shift_date||"")))return send(res,400,{error:"This shift has an invalid date or time slot."});
    let hour=Number(slotStart[1])%12;if(slotStart[3].toUpperCase()==="PM")hour+=12;
    const minute=Number(slotStart[2]),offset=Number(body.timezoneOffsetMinutes);
    const offsetMinutes=Number.isFinite(offset)?Math.max(-840,Math.min(840,offset)):0;

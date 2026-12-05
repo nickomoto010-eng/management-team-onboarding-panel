@@ -14,7 +14,7 @@ module.exports=async function(req,res){
   const userName=clean(session.profile.username||session.profile.name||"Roblox User",64);
   const isPresident=access.isPresidentOrAbove===true;
   const isMr=access.isMr===true;
-  const isHr=access.isHr===true;
+  const isHr=access.isHr===true||access.isHrOrAbove===true;
   const isManagementMember=isMr||isHr||access.isPresidential===true||isPresident;
   if(req.method==="GET"&&!isPresident&&!isMr&&!isHr&&access.isPresidential!==true)return send(res,403,{error:"This operations feed is available to verified MR, HR, and Presidential members."});
   const base=required("SUPABASE_URL").replace(/\/+$/,"");

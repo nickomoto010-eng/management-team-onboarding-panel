@@ -317,12 +317,11 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
       '<div class="field"><label>Shift type</label><select id="shiftType"><option>Normal Shift</option><option>Recruitment Shift</option></select></div>'+
       '<div class="field"><label>Shift date</label><input id="shiftDate" type="date" value="'+todayISO()+'" min="'+todayISO()+'" max="'+todayISO()+'"></div>'+
       '<div class="field wide"><label>Time slot</label><select id="shiftSlot">'+slotOptions.map(x=>'<option>'+x+'</option>').join("")+'</select></div></div><div class="shift-actions"><button class="btn" onclick="claimShift()">Submit Shift Claim</button></div></section>'+
-      '<section class="shift-card"><h3>🎤 Host a Shift</h3><p class="muted">Hosting is simple: choose the shift type, today’s date, and time slot. You can host again after 90 minutes from your previous hosted shift.</p><div class="shift-form">'+
-      '<div class="field"><label>Shift type</label><select id="hostShiftType"><option>Normal Shift</option><option>Recruitment Shift</option></select></div>'+
-      '<div class="field"><label>Shift date</label><input id="hostShiftDate" type="date" value="'+todayISO()+'" min="'+todayISO()+'" max="'+todayISO()+'"></div>'+
-      '<div class="field wide"><label>Time slot</label><select id="hostShiftSlot">'+slotOptions.map(x=>'<option>'+x+'</option>').join("")+'</select></div>'+
-      '<div class="field wide"><label>Team roles</label><div class="notice">Co-host and Overseer are claimed by verified fellow Management Team members from the shared shift board. Do not enter another member manually.</div></div>'+
-      '<div class="shift-actions"><button class="btn" onclick="submitHostedShift()">Submit Hosted Shift</button></div></section>'+
+      '<section class="shift-card rs-host-shift-card"><div class="rs-host-heading"><div><h3>🎤 Host a Shift</h3><p class="muted">Only two choices needed. Your verified Roblox account is added as the host automatically.</p></div><span class="pill">90-minute cooldown</span></div><div class="shift-form rs-host-form">'+
+      '<div class="field"><label>1. Shift type</label><select id="hostShiftType"><option>Normal Shift</option><option>Recruitment Shift</option></select></div>'+
+      '<div class="field"><label>2. Time slot</label><select id="hostShiftSlot">'+slotOptions.map(x=>'<option>'+x+'</option>').join("")+'</select></div>'+
+      '<div class="field wide"><div class="notice">Your Roblox username, rank, and today’s date are filled in automatically. Co-host and Overseer can be claimed by other verified management members after submission.</div></div>'+
+      '<div class="shift-actions"><button class="btn rs-host-submit" onclick="submitHostedShift()">🎤 Host this shift</button></div></section>'+
       '</div><div><section class="shift-card"><h3>📋 My Shift Claims</h3>'+(mine.length?mine.map(r=>recordCard(r,false)).join(""):'<div class="empty">No shift claims yet.</div>')+'</section>'+
       '<section class="shift-card"><h3>🎙 My Hosted Shifts</h3>'+(hosted.length?hosted.map(r=>recordCard(r,true)).join(""):'<div class="empty">No hosted shifts yet.</div>')+'</section>'+
       '<section class="shift-card"><h3>Shift Rules</h3><div class="notice">• Claims are limited to today and require approval.</div><div class="notice">• Wait 30 minutes between shift claims.</div><div class="notice">• Keep at least 90 minutes between each hosted shift.</div><div class="notice">• Store Assistant and above can host independently.</div><div class="notice">• Fill in the Host, Co-Host and Overseer details accurately.</div></section></div></div>';
@@ -1088,13 +1087,25 @@ button,a,input,select{max-width:100%}
   return result;
  };
  /* Existing Shift Center submissions are mirrored to the shared shift log. */
- const oldHosted=window.submitHostedShift;
- if(typeof oldHosted==="function")window.submitHostedShift=function(){
-  const before=(state.hosted||[]).length;oldHosted();
-  if((state.hosted||[]).length>before){
-   const r=state.hosted[0];
-   api({action:"shift_log",shiftType:r.type||"Normal Shift",shiftDate:r.date,timeSlot:r.slot,details:"Submitted through the simplified Shift Center."}).then(()=>toast("Hosted shift saved to the shared log.")).catch(e=>toast("Shared shift save failed: "+e.message));
-  }
+ window.submitHostedShift=async function(){
+  const date=(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")})();
+  const type=document.getElementById("hostShiftType")?.value||"Normal Shift";
+  const slot=document.getElementById("hostShiftSlot")?.value;
+  const button=document.querySelector(".rs-host-submit");
+  if(!slot)return toast("Please choose a shift time.");
+  const now=Date.now(),last=(state.hosted||[]).find(x=>x.host===state.user&&x.createdAt);
+  if(last&&now-last.createdAt<90*60*1000){const minutes=Math.ceil((90*60*1000-(now-last.createdAt))/60000);return toast("You can host another shift in about "+minutes+" minute(s).");}
+  if((state.hosted||[]).some(x=>x.host===state.user&&x.date===date&&x.slot===slot))return toast("You already hosted this time slot.");
+  if(button){button.disabled=true;button.textContent="Submitting…";}
+  try{
+   const response=await fetch("/api/roblox/executive-operations",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"shift_log",shiftType:type,shiftDate:date,timeSlot:slot,details:"Hosted through the simplified Shift Center."})});
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(result.error||"Could not submit this shift.");
+   const nowLabel=new Date().toLocaleString();
+   state.hosted.unshift({host:window.rsVerifiedName||state.user,rank:window.rsCurrentGroupAccess?.roleName||state.rank,date,slot,type,coHost:"",overseer:"",status:"Hosted",created:nowLabel,createdAt:Date.now()});
+   saveShiftState();toast("Your shift is now hosted and visible to the management team.");render("Shift Center");
+  }catch(error){toast(error.message);}
+  finally{const current=document.querySelector(".rs-host-submit");if(current){current.disabled=false;current.textContent="🎤 Host this shift";}}
  };
 })();
 </script>
@@ -1385,4 +1396,13 @@ button,a,input,select{max-width:100%}
 .presidential-welcome-mark{margin-left:auto;font-size:36px;font-weight:1000;letter-spacing:-4px;color:#bceeff;text-shadow:0 0 18px #00bfff}
 @media(max-width:600px){.presidential-welcome{padding:14px;gap:11px}.presidential-welcome-avatar{width:58px;height:58px;flex-basis:58px}.presidential-welcome h2{font-size:19px}.presidential-welcome-mark{display:none}}
 @media(prefers-reduced-motion:reduce){#content>.dashboard-line,#content>.presidential-welcome,.dashboard-choice{animation:none!important}.presidential-welcome{animation:none}.rs-stat,.stat,.rs-v2-stat,.dashboard-choice{transition:none!important}.dashboard-choice:hover,.rs-stat:hover,.stat:hover,.rs-v2-stat:hover{transform:none}}
+</style>
+
+<style>
+.rs-host-shift-card{border:1px solid rgba(45,199,255,.48)!important;background:linear-gradient(145deg,rgba(8,39,91,.98),rgba(4,19,49,.98))!important}
+.rs-host-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.rs-host-heading h3{margin:0 0 5px}.rs-host-heading p{margin:0}
+.rs-host-form{margin-top:16px}.rs-host-form .field label{font-weight:800;color:#d9efff}
+.rs-host-submit{min-height:48px;padding:12px 22px;font-weight:850;box-shadow:0 7px 20px rgba(0,151,255,.22)}
+.rs-host-submit:disabled{opacity:.65;cursor:wait}
 </style>

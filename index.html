@@ -148,28 +148,11 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
         toast("You're already signed in with Roblox.");
         return;
       }
-      const cfgResponse=await fetch("/api/auth/roblox/start",{method:"GET",credentials:"same-origin",cache:"no-store"});
+      const cfgResponse=await fetch("/api/auth/roblox/start",{method:"POST",credentials:"same-origin",cache:"no-store"});
       const cfg=await cfgResponse.json().catch(()=>({}));
       if(!cfgResponse.ok)throw new Error(cfg.error||"Roblox login settings could not be loaded.");
-      if(!cfg.clientId||!cfg.redirectUri)throw new Error("Roblox OAuth Client ID or Redirect URI is missing in Vercel environment variables.");
-      if(!window.crypto||!crypto.subtle)throw new Error("Secure browser encryption is unavailable. Open the HTTPS Vercel website in Chrome.");
-      const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);
-      const verifier=Array.from(bytes,x=>x.toString(16).padStart(2,"0")).join("");
-      const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier));
-      const challenge=btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");
-      const stateBytes=new Uint8Array(24);crypto.getRandomValues(stateBytes);
-      const oauthState=Array.from(stateBytes,x=>x.toString(16).padStart(2,"0")).join("");
-      localStorage.setItem("mtp_oauth_state",oauthState);
-      localStorage.setItem("mtp_oauth_verifier",verifier);
-      const url=new URL("https://apis.roblox.com/oauth/v1/authorize");
-      url.searchParams.set("client_id",cfg.clientId);
-      url.searchParams.set("redirect_uri",cfg.redirectUri);
-      url.searchParams.set("scope","openid profile");
-      url.searchParams.set("response_type","code");
-      url.searchParams.set("state",oauthState);
-      url.searchParams.set("code_challenge",challenge);
-      url.searchParams.set("code_challenge_method","S256");
-      window.location.assign(url.toString());
+      if(!cfg.authorizationUrl)throw new Error("The Roblox authorization URL was not returned.");
+      window.location.assign(cfg.authorizationUrl);
     }catch(error){showError(error&&error.message?error.message:"Unexpected sign-in error.");}
   });
   document.getElementById("robloxLogout").addEventListener("click",async()=>{await fetch("/api/auth/roblox/logout",{method:"POST",credentials:"same-origin"});robloxUser=null;groupAccess=null;updateAuthBar();toast("Logged out of Roblox.");go("Dashboard")});

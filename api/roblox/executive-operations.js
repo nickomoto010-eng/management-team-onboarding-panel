@@ -101,7 +101,7 @@ module.exports=async function(req,res){
    return send(res,201,{request:item});
   }
   if(action==="shift_log"){
-   if(!isMr)return send(res,403,{error:"Only verified MR members can submit hosted-shift logs."});
+   if(!isManagementMember)return send(res,403,{error:"Verified MR, HR, or Presidential membership is required to host a shift."});
    const shiftType=clean(body.shiftType,80),shiftDate=clean(body.shiftDate,10),timeSlot=clean(body.timeSlot,80);
    if(!shiftType||!/^\d{4}-\d{2}-\d{2}$/.test(shiftDate)||!timeSlot)return send(res,400,{error:"Shift type, date, and time slot are required."});
    const previous=await request("management_shift_logs?select=id,created_at&host_id=eq."+encodeURIComponent(userId)+"&status=eq.Hosted&order=created_at.desc&limit=1");

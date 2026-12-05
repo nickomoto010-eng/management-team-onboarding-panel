@@ -29,32 +29,47 @@ async function getGroupAccess(userId){
  const userIdString=encodeURIComponent(rawUserId);
  const requestJson=async(url,label)=>{
   let lastError;
-  for(let attempt=0;attempt<3;attempt++){
+  for(let attempt=0;attempt<4;attempt++){
+   const controller=new AbortController();
+   const timer=setTimeout(()=>controller.abort(),12000);
    try{
-    const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),8000);
-    let response;
-    try{response=await fetch(url,{headers:{Accept:"application/json","User-Agent":"RandomSupermarketManagementPanel/1.0"},signal:controller.signal});}
-    finally{clearTimeout(timer);}
+    const response=await fetch(url,{headers:{Accept:"application/json","User-Agent":"RandomSupermarketManagementPanel/1.0"},signal:controller.signal});
     const data=await response.json().catch(()=>({}));
     if(response.ok)return data;
     const error=new Error(label+" failed ("+response.status+"): "+(data.errors?.[0]?.message||data.message||"Roblox API request failed."));
     error.status=response.status;
     lastError=error;
     if(response.status!==429&&response.status<500)throw error;
+    const retryAfter=Number(response.headers.get("retry-after"));
+    if(attempt<3)await new Promise(resolve=>setTimeout(resolve,Number.isFinite(retryAfter)&&retryAfter>0?Math.min(retryAfter*1000,4000):400*(attempt+1)));
    }catch(error){
     lastError=error;
     if(error.status&&error.status!==429&&error.status<500)throw error;
-   }
-   if(attempt<2)await new Promise(resolve=>setTimeout(resolve,300*(attempt+1)));
+    if(attempt<3)await new Promise(resolve=>setTimeout(resolve,400*(attempt+1)));
+   }finally{clearTimeout(timer);}
   }
-  throw lastError||new Error(label+" failed: Roblox did not respond. Please try again.");
+  throw lastError||new Error(label+" failed: Roblox did not respond after several attempts.");
  };
- const membershipData=await requestJson(
-  "https://groups.roblox.com/v2/users/"+userIdString+"/groups/roles",
-  "Roblox group membership lookup"
- );
- const memberships=Array.isArray(membershipData.data)?membershipData.data:[];
+ let membershipData;
+ try{
+  membershipData=await requestJson(
+   "https://groups.roblox.com/v2/users/"+userIdString+"/groups/roles",
+   "Roblox v2 group membership lookup"
+  );
+  if(!Array.isArray(membershipData.data))throw new Error("Roblox v2 group membership response was incomplete.");
+ }catch(v2Error){
+  console.warn("Roblox v2 group lookup failed; trying the compatible v1 endpoint:",v2Error.message);
+  try{
+   membershipData=await requestJson(
+    "https://groups.roblox.com/v1/users/"+userIdString+"/groups/roles",
+    "Roblox v1 group membership fallback"
+   );
+   if(!Array.isArray(membershipData.data))throw new Error("Roblox v1 group membership response was incomplete.");
+  }catch(v1Error){
+   throw new Error("Roblox could not verify this account against Random Supermarket using either group lookup endpoint. v2: "+v2Error.message+"; v1: "+v1Error.message);
+  }
+ }
+ const memberships=membershipData.data;
  const membership=memberships.find(item=>String(item.group?.id||"")===groupId);
  if(!membership){
   return {id:groupId,name:"Random Supermarket",verified:false,isStaff:false,isManagement:false,isHrOrAbove:false,isMr:false,isHr:false,isPresidential:false,isPresidentOrAbove:false,roleName:"Not a group member"};

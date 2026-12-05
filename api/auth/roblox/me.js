@@ -5,14 +5,28 @@ module.exports=async function(req,res){
  const session=decrypt(cookies(req).mtp_session);
  if(!session||!session.profile){clearCookie(res,"mtp_session");return res.status(401).json({authenticated:false});}
  let avatarHeadshotUrl=null;
+ let verifiedRobloxUser={};
+ const userId=String(session.profile.id||"").trim();
+ // Resolve the canonical username from the verified Roblox user ID.
  try{
-  const thumb=await fetch("https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds="+encodeURIComponent(String(session.profile.id))+"&size=150x150&format=Png&isCircular=true",{headers:{Accept:"application/json"}});
+  const userResponse=await fetch("https://users.roblox.com/v1/users/"+encodeURIComponent(userId),{headers:{Accept:"application/json"}});
+  if(userResponse.ok)verifiedRobloxUser=await userResponse.json().catch(()=>({}));
+ }catch(error){console.warn("Roblox user lookup failed:",error.message);}
+ // Always request the headshot using the verified user ID, not an OAuth picture URL.
+ try{
+  const thumb=await fetch("https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds="+encodeURIComponent(userId)+"&size=150x150&format=Png&isCircular=true",{headers:{Accept:"application/json"}});
   if(thumb.ok){
    const thumbData=await thumb.json().catch(()=>({}));
-   avatarHeadshotUrl=thumbData.data?.[0]?.imageUrl||null;
+   const item=thumbData.data?.[0];
+   if(item?.state==="Completed"&&item?.imageUrl)avatarHeadshotUrl=item.imageUrl;
   }
  }catch(error){console.warn("Roblox avatar thumbnail lookup failed:",error.message);}
- const profile={...session.profile,displayName:session.profile.displayName||session.profile.name||session.profile.username,avatarHeadshotUrl};
+ const profile={
+  ...session.profile,
+  username:verifiedRobloxUser.name||session.profile.username||"",
+  displayName:verifiedRobloxUser.displayName||session.profile.displayName||session.profile.name||verifiedRobloxUser.name||session.profile.username,
+  avatarHeadshotUrl:avatarHeadshotUrl||session.profile.avatar||null
+ };
  try{
   const group=await getGroupAccess(session.profile.id);
   return res.status(200).json({authenticated:true,profile,accessTokenExpiresAt:session.expiresAt,group});

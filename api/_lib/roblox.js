@@ -23,52 +23,69 @@ async function openCloud(path){
  return data;
 }
 async function getGroupAccess(userId){
- const groupId=process.env.ROBLOX_GROUP_ID||GROUP_ID;
- const filter=encodeURIComponent("user == 'users/"+String(userId)+"'");
- const memberships=await openCloud("/cloud/v2/groups/"+groupId+"/memberships?filter="+filter+"&maxPageSize=10");
- const membership=(memberships.groupMemberships||memberships.memberships||[])[0];
- if(!membership)return {id:groupId,name:"Random Supermarket",verified:false,isStaff:false,isManagement:false,isHrOrAbove:false,roleName:"Not a group member"};
+ const groupId=String(process.env.ROBLOX_GROUP_ID||GROUP_ID);
+ const userIdString=encodeURIComponent(String(userId));
+ const requestJson=async(url,label)=>{
+  const response=await fetch(url,{headers:{Accept:"application/json","User-Agent":"RandomSupermarketManagementPanel/1.0"}});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok){
+   const error=new Error(label+" failed ("+response.status+"): "+(data.errors?.[0]?.message||data.message||"Roblox API request failed."));
+   error.status=response.status;
+   throw error;
+  }
+  return data;
+ };
 
- // Roblox unified groups can use role order rather than numeric rank values.
- // Fetch every page so senior roles are not missed when a group has >20 roles.
- const roles=[];
- let pageToken="";
- for(let page=0;page<20;page++){
-  const query="?maxPageSize=20"+(pageToken?"&pageToken="+encodeURIComponent(pageToken):"");
-  const data=await openCloud("/cloud/v2/groups/"+groupId+"/roles"+query);
-  roles.push(...(data.groupRoles||data.roles||[]));
-  pageToken=data.nextPageToken||"";
-  if(!pageToken)break;
+ // Use Roblox's public user-group endpoint. This avoids requiring an
+ // Open Cloud API key just to confirm a member's own group membership.
+ const membershipData=await requestJson(
+  "https://groups.roblox.com/v2/users/"+userIdString+"/groups/roles",
+  "Roblox group membership lookup"
+ );
+ const memberships=Array.isArray(membershipData.data)?membershipData.data:[];
+ const membership=memberships.find(item=>String(item.group?.id||"")===groupId);
+ if(!membership){
+  return {id:groupId,name:"Random Supermarket",verified:false,isStaff:false,isManagement:false,isHrOrAbove:false,roleName:"Not a group member"};
  }
- if(!roles.length)throw new Error("Roblox returned no group roles. Check the API key's group:read permission and group access.");
 
- const roleValue=membership.role||membership.rolePath||"";
- const rolePath=typeof roleValue==="string"?(roleValue):(roleValue.path||"");
- const roleId=String(rolePath).split("/").pop();
- const roleIndex=roles.findIndex(x=>String(x.id||"")===roleId||String(x.path||"").endsWith("/"+roleId));
- if(roleIndex<0)throw new Error("Your group membership was found, but its role was not present in Roblox's role list.");
-
- const role=roles[roleIndex];
- const roleName=role.displayName||role.name||"Unknown role";
- const findRoleIndex=name=>roles.findIndex(r=>(r.displayName||r.name||"").trim().toLowerCase()===name.toLowerCase());
- const assistant=findRoleIndex("Store Assistant");
- const manager=findRoleIndex("Store Manager");
- const hr=findRoleIndex("Staffing Department");
- if(assistant<0)throw new Error('Could not find the exact group role "Store Assistant" in the Roblox role list.');
- if(manager<0)throw new Error('Could not find the exact group role "Store Manager" in the Roblox role list.');
- if(hr<0)throw new Error('Could not find the exact group role "Staffing Department" in the Roblox role list.');
-
- // Roblox returns group roles in highest-to-lowest role order.
- // Use Roblox's numeric rank values for access checks. The API's role-list
- // order is not a reliable permission boundary and can differ from rank order.
- const memberRank=Number(role.rank);
- const assistantRank=Number(roles[assistant].rank);
- const managerRank=Number(roles[manager].rank);
- const hrRank=Number(roles[hr].rank);
- if(![memberRank,assistantRank,managerRank,hrRank].every(Number.isFinite)){
-  throw new Error("Roblox returned an invalid numeric rank for the member or access threshold roles.");
+ const memberRole=membership.role||{};
+ const roleName=String(memberRole.name||"Unknown role");
+ const memberRank=Number(memberRole.rank);
+ if(!Number.isFinite(memberRank)){
+  throw new Error("Roblox confirmed your group membership but did not return a valid role rank.");
  }
- const isAtOrAbove=thresholdRank=>memberRank>=thresholdRank;
- return {id:groupId,name:"Random Supermarket",verified:true,isStaff:isAtOrAbove(assistantRank),isManagement:isAtOrAbove(managerRank),isHrOrAbove:isAtOrAbove(hrRank),roleName,rank:memberRank,roleOrder:roleIndex};
+
+ // Read the group's public role list to obtain the exact numeric rank
+ // thresholds for Store Assistant, Store Manager, and Staffing Department.
+ const roleData=await requestJson(
+  "https://groups.roblox.com/v1/groups/"+encodeURIComponent(groupId)+"/roles",
+  "Roblox group role lookup"
+ );
+ const roles=Array.isArray(roleData.roles)?roleData.roles:[];
+ const findRole=name=>roles.find(role=>String(role.name||"").trim().toLowerCase()===name.toLowerCase());
+ const assistant=findRole("Store Assistant");
+ const manager=findRole("Store Manager");
+ const hr=findRole("Staffing Department");
+ if(!assistant)throw new Error('Could not find the exact group role "Store Assistant" in Roblox group '+groupId+".");
+ if(!manager)throw new Error('Could not find the exact group role "Store Manager" in Roblox group '+groupId+".");
+ if(!hr)throw new Error('Could not find the exact group role "Staffing Department" in Roblox group '+groupId+".");
+
+ const assistantRank=Number(assistant.rank);
+ const managerRank=Number(manager.rank);
+ const hrRank=Number(hr.rank);
+ if(![assistantRank,managerRank,hrRank].every(Number.isFinite)){
+  throw new Error("Roblox returned an invalid rank for one of the access threshold roles.");
+ }
+ const isAtOrAbove=threshold=>memberRank>=threshold;
+ return {
+  id:groupId,
+  name:"Random Supermarket",
+  verified:true,
+  isStaff:isAtOrAbove(assistantRank),
+  isManagement:isAtOrAbove(managerRank),
+  isHrOrAbove:isAtOrAbove(hrRank),
+  roleName,
+  rank:memberRank
+ };
 }
 module.exports={crypto,OAUTH,GROUP_ID,required,b64,signed,unsign,cookie,clearCookie,cookies,encrypt,decrypt,redirectUri,roblox,openCloud,getGroupAccess};

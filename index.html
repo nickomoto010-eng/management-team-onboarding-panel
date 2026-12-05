@@ -127,35 +127,50 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
     updateAuthBar();
     if(new URLSearchParams(location.search).get("roblox")==="connected"){history.replaceState({},document.title,location.pathname);toast("Roblox account connected.");}
   }
-  document.getElementById("robloxLogin").addEventListener("click",async()=>{
-    const button=document.getElementById("robloxLogin");
+  document.addEventListener("click",async(event)=>{
+    const button=event.target.closest("#robloxLogin");
     if(!button)return;
-    button.disabled=true;button.textContent="Connecting…";
+    event.preventDefault();
+    if(button.dataset.busy==="1")return;
+    button.dataset.busy="1";button.disabled=true;button.textContent="Connecting…";
+    const showError=message=>{
+      button.dataset.busy="";button.disabled=false;button.textContent="Sign in with Roblox";
+      const status=document.getElementById("robloxAuthStatus");
+      if(status)status.textContent="Sign-in error: "+message;
+      toast(message);
+    };
     try{
-      const existingResponse=await window.rsGetSessionResponse(true);
-      const existingSession=await existingResponse.json();
-      if(existingSession.authenticated){
-        robloxUser=existingSession.profile;groupAccess=existingSession.group||{};
-        document.getElementById("robloxAuthBar")?.remove();
+      const sessionResponse=await fetch("/api/auth/roblox/me",{credentials:"same-origin",cache:"no-store"});
+      const session=await sessionResponse.json().catch(()=>({authenticated:false}));
+      if(session.authenticated){
+        robloxUser=session.profile;groupAccess=session.group||{};
         updateAuthBar();
         toast("You're already signed in with Roblox.");
         return;
       }
-      const cfgRes=await fetch("/api/auth/roblox/config",{cache:"no-store",credentials:"same-origin"});
-      const cfg=await cfgRes.json();if(!cfgRes.ok)throw new Error(cfg.error||"Could not load Roblox login settings.");
+      const cfgResponse=await fetch("/api/auth/roblox/start",{method:"GET",credentials:"same-origin",cache:"no-store"});
+      const cfg=await cfgResponse.json().catch(()=>({}));
+      if(!cfgResponse.ok)throw new Error(cfg.error||"Roblox login settings could not be loaded.");
+      if(!cfg.clientId||!cfg.redirectUri)throw new Error("Roblox OAuth Client ID or Redirect URI is missing in Vercel environment variables.");
+      if(!window.crypto||!crypto.subtle)throw new Error("Secure browser encryption is unavailable. Open the HTTPS Vercel website in Chrome.");
       const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);
-      const verifier=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+      const verifier=Array.from(bytes,x=>x.toString(16).padStart(2,"0")).join("");
       const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier));
-      const challenge=btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+      const challenge=btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");
       const stateBytes=new Uint8Array(24);crypto.getRandomValues(stateBytes);
-      const oauthState=Array.from(stateBytes,b=>b.toString(16).padStart(2,"0")).join("");
-      localStorage.setItem("mtp_oauth_state",oauthState);localStorage.setItem("mtp_oauth_verifier",verifier);
+      const oauthState=Array.from(stateBytes,x=>x.toString(16).padStart(2,"0")).join("");
+      localStorage.setItem("mtp_oauth_state",oauthState);
+      localStorage.setItem("mtp_oauth_verifier",verifier);
       const url=new URL("https://apis.roblox.com/oauth/v1/authorize");
-      url.searchParams.set("client_id",cfg.clientId);url.searchParams.set("redirect_uri",cfg.redirectUri);
-      url.searchParams.set("scope","openid profile");url.searchParams.set("response_type","code");
-      url.searchParams.set("state",oauthState);url.searchParams.set("code_challenge",challenge);url.searchParams.set("code_challenge_method","S256");
-      location.href=url.toString();
-    }catch(e){toast(e.message);button.disabled=false;button.textContent="Sign in with Roblox";}
+      url.searchParams.set("client_id",cfg.clientId);
+      url.searchParams.set("redirect_uri",cfg.redirectUri);
+      url.searchParams.set("scope","openid profile");
+      url.searchParams.set("response_type","code");
+      url.searchParams.set("state",oauthState);
+      url.searchParams.set("code_challenge",challenge);
+      url.searchParams.set("code_challenge_method","S256");
+      window.location.assign(url.toString());
+    }catch(error){showError(error&&error.message?error.message:"Unexpected sign-in error.");}
   });
   document.getElementById("robloxLogout").addEventListener("click",async()=>{await fetch("/api/auth/roblox/logout",{method:"POST",credentials:"same-origin"});robloxUser=null;groupAccess=null;updateAuthBar();toast("Logged out of Roblox.");go("Dashboard")});
   nav.addEventListener("click",e=>{const b=e.target.closest("button[data-page]");if(b){if(!accessPage(b.dataset.page)){e.stopImmediatePropagation();e.preventDefault();}}},true);

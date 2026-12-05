@@ -24,16 +24,31 @@ async function openCloud(path){
 }
 async function getGroupAccess(userId){
  const groupId=String(process.env.ROBLOX_GROUP_ID||GROUP_ID);
- const userIdString=encodeURIComponent(String(userId));
+ const rawUserId=String(userId??"").trim();
+ if(!/^\\d+$/.test(rawUserId))throw new Error("The signed-in Roblox account returned an invalid numeric user ID. Please sign out and reconnect Roblox.");
+ const userIdString=encodeURIComponent(rawUserId);
  const requestJson=async(url,label)=>{
-  const response=await fetch(url,{headers:{Accept:"application/json","User-Agent":"RandomSupermarketManagementPanel/1.0"}});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok){
-   const error=new Error(label+" failed ("+response.status+"): "+(data.errors?.[0]?.message||data.message||"Roblox API request failed."));
-   error.status=response.status;
-   throw error;
+  let lastError;
+  for(let attempt=0;attempt<3;attempt++){
+   try{
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),8000);
+    let response;
+    try{response=await fetch(url,{headers:{Accept:"application/json","User-Agent":"RandomSupermarketManagementPanel/1.0"},signal:controller.signal});}
+    finally{clearTimeout(timer);}
+    const data=await response.json().catch(()=>({}));
+    if(response.ok)return data;
+    const error=new Error(label+" failed ("+response.status+"): "+(data.errors?.[0]?.message||data.message||"Roblox API request failed."));
+    error.status=response.status;
+    lastError=error;
+    if(response.status!==429&&response.status<500)throw error;
+   }catch(error){
+    lastError=error;
+    if(error.status&&error.status!==429&&error.status<500)throw error;
+   }
+   if(attempt<2)await new Promise(resolve=>setTimeout(resolve,300*(attempt+1)));
   }
-  return data;
+  throw lastError||new Error(label+" failed: Roblox did not respond. Please try again.");
  };
  const membershipData=await requestJson(
   "https://groups.roblox.com/v2/users/"+userIdString+"/groups/roles",

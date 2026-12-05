@@ -145,7 +145,7 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
       else {robloxUser=null;groupAccess=null}
     }catch(e){robloxUser=null;groupAccess=null}
     updateAuthBar();
-    if(new URLSearchParams(location.search).get("roblox")==="connected"){history.replaceState({},document.title,location.pathname);toast("Roblox account connected.");}
+    const authParams=new URLSearchParams(location.search);const authState=authParams.get("roblox");if(authState==="connected"){history.replaceState({},document.title,location.pathname);toast("Roblox account connected.");}else if(authState==="error"){const reason=authParams.get("reason")||"Roblox sign-in could not be completed.";const status=document.getElementById("robloxAuthStatus");if(status)status.textContent="Sign-in error: "+reason;history.replaceState({},document.title,location.pathname);toast("Roblox sign-in failed: "+reason);}
   }
   document.addEventListener("click",async(event)=>{
     const button=event.target.closest("#robloxLogin");

@@ -331,7 +331,7 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
     const date=document.getElementById("shiftDate")?.value,slot=document.getElementById("shiftSlot")?.value,type=document.getElementById("shiftType")?.value;
     if(date!==todayISO())return toast("You can only claim a shift for today.");
     const now=Date.now(),last=state.claims.find(x=>x.user===state.user&&x.createdAt);
-    if(last&&now-last.createdAt<30*60*1000)return toast("Please wait 30 minutes between shift claims.");
+    if(last&&now-last.createdAt<90*60*1000){const remaining=Math.ceil((90*60*1000-(now-last.createdAt))/60000);return toast("Please wait about "+remaining+" more minute(s) before claiming another shift. The cooldown is 90 minutes.");}
     if(state.claims.some(x=>x.user===state.user&&x.date===date&&x.slot===slot))return toast("You already claimed this time slot.");
     state.claims.unshift({user:state.user,rank:state.rank,date,slot,type,status:"Pending Approval",created:new Date().toLocaleString(),createdAt:now});
     saveShiftState();toast("Shift claim submitted for approval.");render("Shift Center");
@@ -1266,9 +1266,12 @@ button,a,input,select{max-width:100%}
   document.getElementById("heroDesc").textContent=set.description;
   nav.querySelectorAll("button").forEach(b=>b.classList.toggle("active",b.dataset.page===(which==="presidential"?"Presidential Dashboard":which==="hr"?"HR Dashboard":"MR Dashboard")));
   const dashboards=[["presidential","👑","Presidential Dashboard"],["hr","🛡","HR Dashboard"],["mr","🧭","MR Dashboard"]];
+  const executiveName=esc(window.rsVerifiedProfile?.displayName||window.rsVerifiedProfile?.name||window.rsVerifiedProfile?.username||state.user||"Executive");
+  const executiveRole=esc(window.rsCurrentGroupAccess?.roleName||state.rank||"Presidential Team");
+  const executiveWelcome=which==="presidential"?'<section class="presidential-welcome"><div class="presidential-welcome-avatar">'+(window.rsRobloxAvatarUrl?'<img src="'+esc(window.rsRobloxAvatarUrl)+'" alt="Roblox avatar">':"👑")+'</div><div><small>RANDOM SUPERMARKET · PRESIDENTIAL OFFICE</small><h2>Welcome back, '+executiveName+'</h2><p>Good to see you. Your executive workspace is ready.</p><span class="presidential-welcome-role">👑 '+executiveRole+'</span></div><div class="presidential-welcome-mark">RS</div></section>':"";
   const rowOne='<div class="dashboard-line"><div class="dashboard-line-title"><b>01 · Main dashboards</b><span>Choose one of the three main workspaces</span></div><div class="dashboard-picker dashboard-main-picker">'+dashboards.map(d=>'<button class="dashboard-choice '+(d[0]===which?'selected':'')+'" data-workspace="'+d[0]+'"><div style="font-size:27px">'+d[1]+'</div><strong>'+d[2]+'</strong><span>Open '+d[2]+' features</span></button>').join("")+'</div></div>';
   const rowTwo='<div class="dashboard-line"><div class="dashboard-line-title"><b>02 · Dashboard features</b><span>'+set.features.length+' tools for '+set.title+'</span></div><div class="dashboard-picker dashboard-feature-picker">'+set.features.map(x=>'<button class="dashboard-choice" data-feature="'+x[0]+'"><div style="font-size:26px">'+x[1]+'</div><strong>'+x[2]+'</strong><span>'+x[3]+'</span></button>').join("")+'</div></div>';
-  document.getElementById("content").innerHTML=rowOne+rowTwo;
+  document.getElementById("content").innerHTML=executiveWelcome+rowOne+rowTwo;
   renderTeamPicture();
  }
  window.rsChooseWorkspace=showWorkspace;
@@ -1360,3 +1363,26 @@ button,a,input,select{max-width:100%}
 @media(prefers-reduced-motion:reduce){.dashboard-choice,.rs-team-person{transition:none}.dashboard-choice:hover,.rs-team-person:hover{transform:none}}
 </style>
 </body></html>
+
+<style>
+@keyframes rsFadeUp{from{opacity:0;transform:translateY(13px)}to{opacity:1;transform:translateY(0)}}
+@keyframes rsSoftGlow{0%,100%{box-shadow:0 12px 30px rgba(0,80,190,.13)}50%{box-shadow:0 14px 34px rgba(0,174,255,.23)}}
+@keyframes rsShimmer{0%{background-position:180% 0}100%{background-position:-180% 0}}
+#content>.dashboard-line,#content>.presidential-welcome{animation:rsFadeUp .48s cubic-bezier(.2,.7,.2,1) both}
+#content>.dashboard-line:nth-of-type(2){animation-delay:.09s}
+.dashboard-choice{animation:rsFadeUp .42s ease both}
+.dashboard-choice:nth-child(2){animation-delay:.045s}.dashboard-choice:nth-child(3){animation-delay:.09s}
+.dashboard-choice:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 20%,rgba(255,255,255,.055) 48%,transparent 72%);background-size:220% 100%;opacity:0;transition:opacity .2s}
+.dashboard-choice:hover:after{opacity:1;animation:rsShimmer 1.1s ease}
+.rs-stat,.stat,.rs-v2-stat{transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease}
+.rs-stat:hover,.stat:hover,.rs-v2-stat:hover{transform:translateY(-3px);border-color:#42dfff;box-shadow:0 10px 24px rgba(0,145,255,.18)}
+.presidential-welcome{display:flex;align-items:center;gap:17px;padding:21px;margin:0 0 18px;border:1px solid rgba(57,198,255,.48);border-radius:20px;background:linear-gradient(110deg,#104b9c 0%,#09295f 60%,#06183d 100%);box-shadow:0 14px 34px rgba(0,0,0,.2);animation:rsSoftGlow 5s ease-in-out infinite}
+.presidential-welcome-avatar{width:76px;height:76px;flex:0 0 76px;display:grid;place-items:center;overflow:hidden;border-radius:50%;border:3px solid #2edcff;background:#0b2e67;font-size:34px;box-shadow:0 0 18px #00aaff66}
+.presidential-welcome-avatar img{width:100%;height:100%;object-fit:cover}
+.presidential-welcome small{color:#9bdcff;font-size:10px;font-weight:800;letter-spacing:1.2px}
+.presidential-welcome h2{margin:3px 0;font-size:25px}.presidential-welcome p{margin:3px 0 8px;color:#c6ddff}
+.presidential-welcome-role{display:inline-block;padding:4px 10px;border:1px solid #258bd0;border-radius:20px;background:#0c3979;font-size:12px;font-weight:800}
+.presidential-welcome-mark{margin-left:auto;font-size:36px;font-weight:1000;letter-spacing:-4px;color:#bceeff;text-shadow:0 0 18px #00bfff}
+@media(max-width:600px){.presidential-welcome{padding:14px;gap:11px}.presidential-welcome-avatar{width:58px;height:58px;flex-basis:58px}.presidential-welcome h2{font-size:19px}.presidential-welcome-mark{display:none}}
+@media(prefers-reduced-motion:reduce){#content>.dashboard-line,#content>.presidential-welcome,.dashboard-choice{animation:none!important}.presidential-welcome{animation:none}.rs-stat,.stat,.rs-v2-stat,.dashboard-choice{transition:none!important}.dashboard-choice:hover,.rs-stat:hover,.stat:hover,.rs-v2-stat:hover{transform:none}}
+</style>

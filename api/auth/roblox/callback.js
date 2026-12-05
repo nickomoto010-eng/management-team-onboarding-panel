@@ -1,6 +1,9 @@
-const {required}=require("../../_lib/roblox");
+const {required,cookies,decrypt}=require("../../_lib/roblox");
 module.exports=async function(req,res){
  if(req.method!=="GET")return res.status(405).send("Method not allowed");
+ const existing=decrypt(cookies(req).mtp_session);
+ if(existing&&existing.profile&&Number(existing.expiresAt||0)>Date.now())return res.redirect(302,"/");
+
  const code=String(req.query.code||""),state=String(req.query.state||""),error=String(req.query.error_description||req.query.error||"");
  const clientId=required("ROBLOX_CLIENT_ID"),redirectUri=required("ROBLOX_REDIRECT_URI");
  const safe=v=>JSON.stringify(v).replace(/</g,"\\u003c");

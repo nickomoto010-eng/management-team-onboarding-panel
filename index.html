@@ -1195,7 +1195,8 @@ button,a,input,select{max-width:100%}
  // Receive the authenticated Roblox avatar URL and keep the profile display synchronized.
  window.rsSetRobloxProfile=function(profile){
   window.rsVerifiedProfile=profile||{};
-  window.rsRobloxAvatarUrl=profile?.avatarHeadshotUrl||"";
+  // Roblox OAuth also supplies profile.avatar as the user's picture URL.
+  window.rsRobloxAvatarUrl=profile?.avatarHeadshotUrl||profile?.avatar||profile?.picture||"";
   window.rsVerifiedName=profile?.displayName||profile?.name||profile?.username||window.rsVerifiedName||"Roblox User";
   window.rsVerifiedRole=window.rsCurrentGroupAccess?.roleName||window.rsVerifiedRole||"";
   const smallAvatar=document.getElementById("profileAvatar");

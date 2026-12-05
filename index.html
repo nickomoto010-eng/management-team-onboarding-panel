@@ -1280,4 +1280,53 @@ button,a,input,select{max-width:100%}
  const back=window.rsBackToWorkspace;if(typeof back==="function")window.rsBackToWorkspace=function(){const r=back();addTeamPicture();return r};
 })();
 </script>
+<script>
+/* Shared MR shift board: members claim roles against verified hosted/claimed records. */
+(function(){
+ const esc=s=>String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+ async function loadBoard(id){
+  const box=document.getElementById(id);if(!box)return;
+  box.innerHTML='<div class="empty">Loading shared MR shift records…</div>';
+  try{
+   const r=await fetch("/api/roblox/executive-operations",{credentials:"same-origin",cache:"no-store"}),d=await r.json();
+   if(!r.ok)throw new Error(d.error||"Could not load shared shift records.");
+   const rows=d.shifts||[];
+   box.innerHTML=rows.length?rows.map(s=>'<article class="hr-shift-card"><div class="hr-shift-head"><b>'+esc(s.shift_type)+' · '+esc(s.host_name||"MR member")+'</b><span class="pill '+(s.status==="Claimed"?"yellow":"")+'">'+esc(s.status||"Hosted")+'</span></div><small class="muted">'+esc(s.shift_date)+' · '+esc(s.time_slot)+' · '+esc(s.host_role||"")+'</small><div class="shift-meta"><span>Host: <b>'+esc(s.host_name||"—")+'</b></span><span>Co-host: <b>'+esc(s.co_host||"Unclaimed")+'</b></span><span>Overseer: <b>'+esc(s.overseer||"Unclaimed")+'</b></span></div><div class="hr-shift-role">'+(!s.co_host?'<button class="btn small" onclick="window.rsClaimShiftRole('+Number(s.id)+',\\'co_host\\')">Claim Co-host</button>':'<span class="pill">Co-host assigned</span>')+(!s.overseer?'<button class="btn secondary small" onclick="window.rsClaimShiftRole('+Number(s.id)+',\\'overseer\\')">Claim Overseer</button>':'<span class="pill">Overseer assigned</span>')+'</div></article>').join(""):'<div class="empty">No MR shift records yet.</div>';
+  }catch(e){box.innerHTML='<div class="empty">'+esc(e.message)+'</div>'}
+ }
+ window.rsRefreshShiftBoards=function(){loadBoard("rsMrShiftBoard");loadBoard("rsHrShiftOversight")};
+ const previous=window.render;
+ window.render=function(page="Dashboard"){
+  const result=previous(page);
+  if(page==="MR Dashboard"&&!document.getElementById("rsMrShiftBoard")){
+   const target=document.getElementById("content");
+   if(target)target.insertAdjacentHTML("beforeend",'<section class="hr-panel" style="margin-top:14px"><div class="hr-panel-head"><h3>🤝 Shared MR Shift Board</h3><span class="pill">Management claims</span></div><p class="muted">Verified MR, HR, and Presidential members can claim an available co-host or overseer role. A role can only be claimed once.</p><div id="rsMrShiftBoard"><div class="empty">Loading…</div></div></section>');
+  }
+  if(page==="MR Dashboard")loadBoard("rsMrShiftBoard");
+  return result;
+ };
+ window.claimShift=async function(){
+  const date=document.getElementById("shiftDate")?.value;
+  const slot=document.getElementById("shiftSlot")?.value;
+  const type=document.getElementById("shiftType")?.value;
+  const today=new Date();const todayValue=[today.getFullYear(),String(today.getMonth()+1).padStart(2,"0"),String(today.getDate()).padStart(2,"0")].join("-");
+  if(date!==todayValue)return toast("You can only claim a shift for today.");
+  try{
+   const r=await fetch("/api/roblox/executive-operations",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"shift_claim",shiftType:type,shiftDate:date,timeSlot:slot})});
+   const d=await r.json();if(!r.ok)throw new Error(d.error||"Shift claim failed.");
+   toast("Your shift claim was saved for HR review.");render("Shift Center");
+  }catch(e){toast(e.message)}
+ };
+ window.submitHostedShift=async function(){
+  const date=document.getElementById("hostShiftDate")?.value,slot=document.getElementById("hostShiftSlot")?.value,type=document.getElementById("hostShiftType")?.value;
+  const today=new Date();const todayValue=[today.getFullYear(),String(today.getMonth()+1).padStart(2,"0"),String(today.getDate()).padStart(2,"0")].join("-");
+  if(date!==todayValue)return toast("Hosted shifts can only be submitted for today.");
+  try{
+   const r=await fetch("/api/roblox/executive-operations",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"shift_log",shiftType:type,shiftDate:date,timeSlot:slot,details:"Hosted shift submitted for HR oversight."})});
+   const d=await r.json();if(!r.ok)throw new Error(d.error||"Hosted shift could not be saved.");
+   toast("Hosted shift saved. Management members can now claim co-host and overseer.");render("Shift Center");
+  }catch(e){toast(e.message)}
+ };
+})();
+</script>
 </body></html>

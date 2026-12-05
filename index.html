@@ -287,4 +287,108 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
 })();
 </script>
 
+
+<style>
+/* Executive department access */
+.dept-nav-label{padding:12px 10px 3px;color:#75bfff;font-size:10px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase}
+.dept-subnav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.dept-subnav button{border:1px solid #2866a9;background:#061b49;border-radius:20px;padding:8px 13px;color:#eaf5ff}
+.dept-subnav button.active{background:#087bdb;border-color:#46dfff}
+.dept-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dept-tile{padding:16px;border:1px solid #176bd5;border-radius:14px;background:linear-gradient(145deg,#0b2b70,#06163f);min-width:0}
+.dept-tile h3{margin:0 0 5px}.dept-tile p{color:#b9d2f8;font-size:13px;margin:0 0 12px}
+.dept-channel{display:flex;justify-content:space-between;gap:12px;padding:12px;border:1px solid #174b91;border-radius:11px;background:#061b49;margin:8px 0}
+@media(max-width:650px){.dept-grid{grid-template-columns:1fr}.dept-subnav button{flex:1 1 calc(50% - 8px);min-height:42px}}
+</style>
+<script>
+/* President/executive read-all view for both department dashboards.
+   Live channel feeds and shared team quota records require their integrations. */
+(function(){
+ const nav=document.getElementById("nav");
+ const mr=document.createElement("button");mr.dataset.page="MR Management";mr.textContent="🧭 MR Management";
+ const hr=document.createElement("button");hr.dataset.page="HR Management";hr.textContent="🛡 HR Management";
+ const anchor=nav.querySelector('[data-page="HR Dashboard"]');
+ if(anchor){nav.insertBefore(mr,anchor.nextSibling);nav.insertBefore(hr,mr.nextSibling);}
+ let access={management:false,hr:false,verified:false};
+ const pages={
+  "MR Management":["MR Management","Management department access — quota, channels, activity, and reports."],
+  "HR Management":["HR Management","Staffing department access — quota, channels, recruitment, and reports."],
+  "MR Quota":["MR Management · Quota","View MR quota records and weekly requirements."],
+  "MR Channels":["MR Management · Channels","MR department channel directory and activity feeds."],
+  "MR Activity":["MR Management · Activity","MR team activity and shift records."],
+  "MR Reports":["MR Management · Reports","MR department reporting."],
+  "HR Quota":["HR Management · Quota","View HR quota records and weekly requirements."],
+  "HR Channels":["HR Management · Channels","HR department channel directory and activity feeds."],
+  "HR Applications":["HR Management · Applications","Recruitment and application review access."],
+  "HR Activity":["HR Management · Activity","HR activity and moderation records."],
+  "HR Reports":["HR Management · Reports","HR department reporting."]
+ };
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ function sectionLink(label,desc,page,icon){return '<div class="dept-tile"><h3>'+icon+' '+label+'</h3><p>'+desc+'</p><button class="btn secondary" onclick="go(\''+page+'\')">Open section →</button></div>'}
+ function missing(kind){return '<div class="notice"><b>Live '+kind+' data is not connected yet.</b><br>This panel is ready for the department feed, but it will not display invented records. Connect the shared database or Discord integration to show real records here.</div>'}
+ function tabs(dept,active){
+  const items=dept==="MR"?[["MR Quota","Quota"],["MR Channels","Channels"],["MR Activity","Activity"],["MR Reports","Reports"]]:[["HR Quota","Quota"],["HR Channels","Channels"],["HR Applications","Applications"],["HR Activity","Activity"],["HR Reports","Reports"]];
+  return '<div class="dept-subnav">'+items.map(x=>'<button class="'+(active===x[0]?"active":"")+'" onclick="go(\''+x[0]+'\')">'+x[1]+'</button>').join("")+'</div>';
+ }
+ function content(p){
+  const isMR=p.startsWith("MR"),d=isMR?"MR":"HR",title=isMR?"MR Management":"HR Management";
+  if(p===title)return '<div class="card"><h2 class="title">'+(isMR?"🧭 MR Management":"🛡 HR Management")+'</h2><p class="muted">Executive view access is enabled for your verified group role. Choose a department section below.</p>'+tabs(d,"")+'<div class="dept-grid">'+(isMR?[
+   sectionLink("Quota","Weekly MR quota requirements and submissions.","MR Quota","☑"),
+   sectionLink("Channels","MR department channels and announcements.","MR Channels","💬"),
+   sectionLink("Team Activity","MR activity, shifts, and records.","MR Activity","📈"),
+   sectionLink("Reports","MR department reports and summaries.","MR Reports","📊")
+  ]:[
+   sectionLink("Quota","Weekly HR quota requirements and submissions.","HR Quota","☑"),
+   sectionLink("Channels","HR department channels and announcements.","HR Channels","💬"),
+   sectionLink("Applications","Recruitment applications and review.","HR Applications","📨"),
+   sectionLink("Activity & Reports","HR activity records and reporting.","HR Activity","📋")
+  ]).join("")+'</div></div>';
+  let body="";
+  if(p.endsWith("Quota"))body=missing("shared "+d+" quota records")+ '<div class="card"><h3 class="title">Quota workspace</h3><p class="muted">This section will show member, rank, weekly target, submitted progress, and approval status once shared quota storage is connected.</p></div>';
+  else if(p.endsWith("Channels"))body='<div class="card"><h3 class="title">💬 '+d+' Channels</h3>'+missing("Discord channel messages")+'<div class="dept-channel"><div><b>Channel directory</b><small class="muted" style="display:block">Channel names and message history will load from the connected Discord server.</small></div><span class="pill yellow">Not connected</span></div></div>';
+  else if(p==="MR Activity")body='<div class="card"><h3 class="title">📈 MR Team Activity</h3>'+missing("MR activity and shift")+'</div>';
+  else if(p==="HR Applications")body='<div class="card"><h3 class="title">📨 HR Applications</h3><p class="muted">Open the existing HR dashboard for its current application review interface.</p><button class="btn" onclick="go(\'HR Dashboard\')">Open HR Dashboard →</button>'+missing("shared application records")+'</div>';
+  else body='<div class="card"><h3 class="title">📊 '+d+' Reports</h3>'+missing(d+" report")+'</div>';
+  return '<div class="card"><h2 class="title">'+esc(p.replace(d+" ",""))+'</h2>'+tabs(d,p)+'</div>'+body;
+ }
+ const baseRender=window.render;
+ window.render=function(p="Dashboard"){
+  if(p in pages){
+   const allowed=p.startsWith("MR")?access.management:access.hr;
+   if(!allowed){toast("This department requires verified department access.");return;}
+   window.currentPage=p;
+   document.getElementById("heroTitle").textContent=pages[p][0];
+   document.getElementById("heroDesc").textContent=pages[p][1];
+   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===p||((p.startsWith("MR")&&b.dataset.page==="MR Management")||(p.startsWith("HR")&&b.dataset.page==="HR Management"))));
+   document.getElementById("content").innerHTML=content(p);
+   return;
+  }
+  baseRender(p);
+ };
+ const baseGo=window.go;
+ window.go=function(p){
+  if(p in pages){
+   const allowed=p.startsWith("MR")?access.management:access.hr;
+   if(!allowed){toast("This department requires verified department access.");return;}
+   window.render(p);window.scrollTo(0,0);return;
+  }
+  baseGo(p);
+ };
+ async function check(){
+  try{
+   const r=await fetch("/api/auth/roblox/me",{credentials:"same-origin",cache:"no-store"});
+   const d=await r.json();
+   const g=d.group||{};
+   access={verified:!!(d.authenticated&&g.verified),management:!!(d.authenticated&&g.verified&&g.isManagement===true),hr:!!(d.authenticated&&g.verified&&g.isHrOrAbove===true)};
+  }catch(e){access={management:false,hr:false,verified:false};}
+  mr.classList.toggle("hidden",!access.management);
+  hr.classList.toggle("hidden",!access.hr);
+  if(access.management&&access.hr){mr.title="Executive view: full MR dashboard access";hr.title="Executive view: full HR dashboard access";}
+  if(window.currentPage==="MR Management"&&!access.management)window.render("Dashboard");
+  if(window.currentPage==="HR Management"&&!access.hr)window.render("Dashboard");
+ }
+ check();
+})();
+</script>
+
 </body></html>

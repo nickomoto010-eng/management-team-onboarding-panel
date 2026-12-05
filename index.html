@@ -321,8 +321,8 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
       '<div class="field"><label>Shift type</label><select id="hostShiftType"><option>Normal Shift</option><option>Recruitment Shift</option></select></div>'+
       '<div class="field"><label>Shift date</label><input id="hostShiftDate" type="date" value="'+todayISO()+'" min="'+todayISO()+'" max="'+todayISO()+'"></div>'+
       '<div class="field wide"><label>Time slot</label><select id="hostShiftSlot">'+slotOptions.map(x=>'<option>'+x+'</option>').join("")+'</select></div>'+
-      '<div class="field"><label>Co-Host (optional)</label><input id="hostCoHost" placeholder="Roblox username"></div>'+
-      '<div class="field"><label>Overseer (optional)</label><input id="hostOverseer" placeholder="Roblox username"></div></div><div class="shift-actions"><button class="btn" onclick="submitHostedShift()">Submit Hosted Shift</button></div></section>'+
+      '<div class="field wide"><label>Team roles</label><div class="notice">Co-host and Overseer are claimed by verified fellow Management Team members from the shared shift board. Do not enter another member manually.</div></div>'+
+      '<div class="shift-actions"><button class="btn" onclick="submitHostedShift()">Submit Hosted Shift</button></div></section>'+
       '</div><div><section class="shift-card"><h3>📋 My Shift Claims</h3>'+(mine.length?mine.map(r=>recordCard(r,false)).join(""):'<div class="empty">No shift claims yet.</div>')+'</section>'+
       '<section class="shift-card"><h3>🎙 My Hosted Shifts</h3>'+(hosted.length?hosted.map(r=>recordCard(r,true)).join(""):'<div class="empty">No hosted shifts yet.</div>')+'</section>'+
       '<section class="shift-card"><h3>Shift Rules</h3><div class="notice">• Claims are limited to today and require approval.</div><div class="notice">• Wait 30 minutes between shift claims.</div><div class="notice">• Wait one hour between hosted shifts.</div><div class="notice">• Store Assistant and above can host independently.</div><div class="notice">• Fill in the Host, Co-Host and Overseer details accurately.</div></section></div></div>';

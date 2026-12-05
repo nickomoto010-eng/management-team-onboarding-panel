@@ -25,7 +25,7 @@ async function openCloud(path){
 async function getGroupAccess(userId){
  const groupId=String(process.env.ROBLOX_GROUP_ID||GROUP_ID);
  const rawUserId=String(userId??"").trim();
- if(!/^\\d+$/.test(rawUserId))throw new Error("The signed-in Roblox account returned an invalid numeric user ID. Please sign out and reconnect Roblox.");
+ if(!/^\d+$/.test(rawUserId))throw new Error("The signed-in Roblox account returned an invalid numeric user ID. Please sign out and reconnect Roblox.");
  const userIdString=encodeURIComponent(rawUserId);
  const requestJson=async(url,label)=>{
   let lastError;

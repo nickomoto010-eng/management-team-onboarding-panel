@@ -102,9 +102,16 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
   window.render=function(p="Dashboard"){
     if(!accessPage(p))p="Dashboard";
     if(p==="MR Dashboard"){
-      pages[p]=["Management Team Dashboard","Your management overview, weekly responsibilities, shifts, and team activity."];
-      originalRender(p);
-      document.getElementById("content").insertAdjacentHTML("afterbegin",'<div class="stats">'+stat("👤","Verified Roblox",robloxUser?robloxUser.name:"—","Signed-in account")+stat("🏷","Group Role",groupAccess?.roleName||"Unverified","Random Supermarket")+stat("☑","Normal Quota",pct("normal")+"%","This week")+stat("🔁","Alternative Quota",pct("alt")+"%","Separate track")+'</div><div class="cols"><div>'+section("My Management Responsibilities",'<div class="notice">Complete your rank-specific weekly quota. Normal and alternative progress remain separate.</div><button class="btn" onclick="go(\'My Quota\')">Open weekly quota →</button>')+section("Shift & Team Activity",'<button class="btn secondary" onclick="go(\'Shift Center\')">Open Shift Center</button><p class="muted">Shift claims and team activity will appear here when shared database storage is connected.</p>')+'</div><div>'+section("Management Updates",'<div class="notice">Alternative quota submissions require HR approval.</div><div class="notice">Your dashboard access is based on your verified Roblox group role.</div>')+'</div></div>');
+      pages[p]=["MR Dashboard","Your management overview, weekly responsibilities, and team activity."];
+      originalRender("Dashboard");
+      document.getElementById("heroTitle").textContent="MR Dashboard";
+      document.getElementById("heroDesc").textContent="Your management overview, weekly responsibilities, and team activity.";
+      document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page==="MR Dashboard"));
+      document.getElementById("content").insertAdjacentHTML("beforeend",
+       '<div class="mr-command-grid">'+
+        '<section class="rs-panel"><h3>🧭 MR Command Center</h3><p class="muted">Management tools for Store Assistant through Store Director.</p><div class="mr-command-actions"><button class="btn" onclick="go(\'My Quota\')">☑ My Weekly Quota</button><button class="btn secondary" onclick="go(\'Shift Center\')">🗓 Shift Center</button><button class="btn secondary" onclick="go(\'Management Team\')">👥 Team Directory</button></div></section>'+
+        '<section class="rs-panel"><h3>📌 Management Reminders</h3><div class="rs-task"><span>Complete your assigned weekly quota</span><b class="pill">Weekly</b></div><div class="rs-task"><span>Keep shift records accurate</span><b class="pill">Required</b></div><div class="rs-task"><span>Alternative quota requires HR review</span><b class="pill yellow">Review</b></div></section>'+
+       '</div>');
     } else originalRender(p);
     updateAuthBar();
   };
@@ -719,6 +726,70 @@ button,a,input,select{max-width:100%}
  window.render=function(page="Dashboard"){
   const result=previous(page);
   if(page==="Management Team")load();
+  return result;
+ };
+})();
+</script>
+
+<style>
+/* Refined MR and HR workspaces — preserve the blue RS reference-dashboard look */
+.mr-command-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:13px;margin-top:14px}
+.mr-command-actions{display:flex;flex-wrap:wrap;gap:8px}
+.mr-command-actions button{flex:1 1 145px;min-height:44px}
+.hr-workspace{display:grid;gap:14px}
+.hr-hero{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 22px;border:1px solid #28bfff;border-radius:18px;background:radial-gradient(circle at 90% 10%,#087dff55,transparent 42%),linear-gradient(115deg,#0b3d91,#06183f 72%);box-shadow:0 0 24px #008cff24}
+.hr-hero h2{margin:2px 0 4px;font-size:24px}.hr-hero p{margin:0;color:#c5dcff}
+.hr-hero-mark{width:58px;height:58px;display:grid;place-items:center;border-radius:16px;background:#0a5cb3;border:1px solid #35c8ff;font-size:29px;box-shadow:0 0 20px #00aaff55;flex:0 0 auto}
+.hr-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.hr-metric{padding:14px;border:1px solid #176bd5;border-radius:15px;background:linear-gradient(145deg,#0b347d,#06183f);min-width:0}
+.hr-metric small{display:block;color:#b9d5fa}.hr-metric strong{display:block;font-size:24px;margin:3px 0;overflow-wrap:anywhere}
+.hr-panel{padding:16px;border:1px solid #176bd5;border-radius:16px;background:linear-gradient(145deg,#092b69,#06163e);min-width:0}
+.hr-panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.hr-panel h3{margin:0;font-size:17px}.hr-toolbar{display:flex;gap:8px;flex-wrap:wrap}
+.hr-toolbar input,.hr-toolbar select{min-height:42px;min-width:0;padding:9px 12px;border-radius:10px;border:1px solid #2869b7;background:#041744;color:#fff}
+.hr-toolbar input{flex:1 1 180px}
+.hr-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 12px}
+.hr-tabs button{border:1px solid #2866a9;background:#061b49;border-radius:20px;padding:8px 13px}
+.hr-tabs button.active{background:#087bdb;border-color:#46dfff;box-shadow:0 0 12px #008cff55}
+.hr-review-list{display:grid;gap:9px}
+.hr-review-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid #1a579b;border-radius:12px;background:#061b49;min-width:0}
+.hr-review-item small{display:block;color:#abc9f3;margin-top:3px}
+.hr-review-actions{display:flex;gap:7px;flex-wrap:wrap}
+.hr-review-actions button{min-height:38px}
+.hr-info{padding:11px 13px;border-left:3px solid #27dfff;background:#08245a;border-radius:9px;color:#c5dcff;font-size:13px}
+.hr-quota-placeholder{padding:18px;border:1px dashed #3285cf;border-radius:13px;background:#061b49;color:#bad4ff}
+@media(max-width:850px){.mr-command-grid{grid-template-columns:1fr}.hr-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.hr-hero{padding:15px}.hr-hero h2{font-size:20px}.hr-review-item{align-items:flex-start;flex-direction:column}.hr-review-actions{width:100%}.hr-review-actions button{flex:1}.hr-panel{padding:12px}.hr-toolbar>*{width:100%}}
+</style>
+<script>
+(function(){
+ const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ let filter="Pending HR Approval",search="";
+ window.rsHrSetFilter=function(value){filter=value;window.render("HR Dashboard")};
+ window.rsHrSetSearch=function(value){search=value;const list=document.getElementById("rsHrQueue");if(list)list.innerHTML=queueHtml()};
+ function queueHtml(){
+  const items=(state.submissions||[]).map((item,index)=>({...item,_index:index})).filter(item=>(filter==="All"||item.status===filter)&&(!search||(item.user+" "+item.rank+" "+item.details).toLowerCase().includes(search.toLowerCase())));
+  if(!items.length)return '<div class="empty">No '+safe(filter.toLowerCase())+' submissions found.</div>';
+  return '<div class="hr-review-list">'+items.map(item=>'<article class="hr-review-item"><div><b>'+safe(item.user)+' · '+safe(item.rank)+'</b><small>'+safe(item.details||"Alternative quota submission")+'<br>'+safe(item.date||"Date unavailable")+'</small></div><div class="hr-review-actions"><span class="pill '+(item.status==="Pending HR Approval"?"yellow":item.status==="Rejected"?"red":"")+'">'+safe(item.status)+'</span>'+(item.status==="Pending HR Approval"?'<button class="btn small" onclick="review('+item._index+',\'Approved\')">Approve</button><button class="btn secondary small" onclick="review('+item._index+',\'Rejected\')">Reject</button>':"")+'</div></article>').join("")+'</div>';
+ }
+ window.hr=function(){
+  const all=state.submissions||[],pending=all.filter(x=>x.status==="Pending HR Approval").length,approved=all.filter(x=>x.status==="Approved").length,rejected=all.filter(x=>x.status==="Rejected").length;
+  return '<div class="hr-workspace">'+
+   '<section class="hr-hero"><div><small class="muted">RANDOM SUPERMARKET · STAFFING DEPARTMENT</small><h2>🛡 HR Operations Center</h2><p>Review alternative quota submissions and monitor management compliance.</p></div><div class="hr-hero-mark">✦</div></section>'+
+   '<div class="hr-metrics"><div class="hr-metric"><small>Total Submissions</small><strong>'+all.length+'</strong><small>Visible in this browser</small></div><div class="hr-metric"><small>Awaiting Review</small><strong>'+pending+'</strong><small>Needs HR action</small></div><div class="hr-metric"><small>Approved</small><strong>'+approved+'</strong><small>Reviewed</small></div><div class="hr-metric"><small>Rejected</small><strong>'+rejected+'</strong><small>Reviewed</small></div></div>'+
+   '<section class="hr-panel"><div class="hr-panel-head"><h3>📨 Alternative Quota Review Queue</h3><div class="hr-toolbar"><input id="rsHrSearch" type="search" placeholder="Search name, rank, or quota…" value="'+safe(search)+'" oninput="rsHrSetSearch(this.value)"></div></div>'+
+   '<div class="hr-tabs">'+["Pending HR Approval","Approved","Rejected","All"].map(value=>'<button class="'+(filter===value?"active":"")+'" onclick="rsHrSetFilter(\''+value+'\')">'+(value==="Pending HR Approval"?"Pending":value)+'</button>').join("")+'</div><div id="rsHrQueue">'+queueHtml()+'</div></section>'+
+   '<section class="hr-panel"><div class="hr-panel-head"><h3>📊 MR Quota Monitoring</h3><span class="pill yellow">Shared data connection required</span></div><div class="hr-quota-placeholder"><b>Management quota records are not yet shared across accounts.</b><p>Once a shared database is connected, Staffing Department members will be able to see each MR member’s normal and alternative quota progress, completion status, and weekly history here. This panel will not display invented or browser-only quota figures.</p></div></section>'+
+   '<div class="hr-info">Access is restricted to the verified Staffing Department and Presidential Team roles. HR approval actions shown above currently update this browser’s prototype data only.</div>'+
+  '</div>';
+ };
+ const previousRender=window.render;
+ window.render=function(page="Dashboard"){
+  const result=previousRender(page);
+  if(page==="HR Dashboard"){
+   document.getElementById("heroTitle").textContent="HR Operations Center";
+   document.getElementById("heroDesc").textContent="Staffing Department · Alternative quota reviews and MR compliance.";
+  }
   return result;
  };
 })();

@@ -1132,7 +1132,7 @@ button,a,input,select{max-width:100%}
  document.addEventListener("click",event=>{const b=event.target.closest("[data-claim-shift]");if(b)window.rsClaimShiftRole(Number(b.dataset.claimShift),b.dataset.claimRole)});
  window.rsClaimShiftRole=async function(shiftId,role){try{const r=await fetch("/api/roblox/executive-operations",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"shift_role_claim",shiftId,role})}),d=await r.json();if(!r.ok)throw new Error(d.error||"Role claim failed.");toast(role==="co_host"?"You claimed the co-host role.":"You claimed the overseer role.");loadHrShifts();window.rsRefreshShiftBoards?.()}catch(e){toast(e.message)}};
  function addStaffingOnboarding(){const content=document.getElementById("content");if(!content||document.getElementById("rsStaffOnboarding"))return;content.insertAdjacentHTML("beforeend",'<section class="hr-panel" id="rsStaffOnboarding"><div class="hr-panel-head"><h3>🧭 Staffing & Operations Onboarding</h3><span class="pill">Department workflow</span></div><p class="muted">A structured path for welcoming, verifying, training, and activating new team members.</p><div class="onboard-board"><article class="onboard-stage"><b>01 · Intake & Verification</b><small>Confirm Roblox identity, group membership, rank, department, and required details.</small></article><article class="onboard-stage"><b>02 · Orientation & Training</b><small>Assign a mentor, share the correct handbook, explain expectations, and record training completion.</small></article><article class="onboard-stage"><b>03 · Activation & Follow-up</b><small>Confirm access, set the first quota or shift goal, check readiness, and schedule a follow-up review.</small></article></div><div class="hr-info" style="margin-top:12px">Recommended onboarding record: member · verified rank · assigned mentor · training status · access status · start date · next review date.</div></section>')}
- const prev=window.render;window.render=function(page="Dashboard"){const result=prev(page);if(["Dashboard","Presidential Dashboard","HR Dashboard","MR Dashboard"].includes(page))addTeamPicture();if(page==="HR Dashboard"){if(!document.getElementById("rsHrShiftOversight")){const anchor=document.querySelector(".hr-workspace");if(anchor)anchor.insertAdjacentHTML("beforeend",'<section class="hr-panel"><div class="hr-panel-head"><h3>🗓 MR Shift Claim Oversight</h3><span class="pill">Live shared records</span></div><p class="muted">Review every MR hosted shift. Verified management members can claim an open co-host or overseer role; each role can only be claimed once.</p><div id="rsHrShiftOversight"><div class="empty">Loading…</div></div></section>')}loadHrShifts()}if(page==="Staffing")addStaffingOnboarding();return result};
+ const prev=window.render;window.render=function(page="Dashboard"){const result=prev(page);if(page==="HR Dashboard"){if(!document.getElementById("rsHrShiftOversight")){const anchor=document.querySelector(".hr-workspace");if(anchor)anchor.insertAdjacentHTML("beforeend",'<section class="hr-panel"><div class="hr-panel-head"><h3>🗓 MR Shift Claim Oversight</h3><span class="pill">Live shared records</span></div><p class="muted">Review every MR hosted shift. Verified management members can claim an open co-host or overseer role; each role can only be claimed once.</p><div id="rsHrShiftOversight"><div class="empty">Loading…</div></div></section>')}loadHrShifts()}if(page==="Staffing")addStaffingOnboarding();return result};
  const open=window.rsOpenTool;if(typeof open==="function")window.rsOpenTool=function(page){const r=open(page);if(["Dashboard","Presidential Dashboard","HR Dashboard","MR Dashboard"].includes(page))addTeamPicture();if(page==="Staffing")addStaffingOnboarding();if(page==="HR Dashboard")loadHrShifts();if(page==="MR Shift Oversight"){window.rsOpenTool("HR Dashboard");setTimeout(loadHrShifts,0)}return r};
  const back=window.rsBackToWorkspace;if(typeof back==="function")window.rsBackToWorkspace=function(){const r=back();addTeamPicture();return r};
 })();
@@ -1297,7 +1297,7 @@ button,a,input,select{max-width:100%}
   if(page==="MR Dashboard"){showWorkspace("mr");return}
   const result=priorRender(page);
   if(window.rsVerifiedProfile)window.rsSetRobloxProfile(window.rsVerifiedProfile);
-  if(page==="Dashboard"||page==="Staffing"||page==="Management Team")renderTeamPicture();
+  if(page==="Dashboard"||page==="Staffing")renderTeamPicture();
   return result;
  };
  nav.addEventListener("click",event=>{
@@ -1326,8 +1326,6 @@ button,a,input,select{max-width:100%}
    return true;
   }catch(e){const user=document.getElementById("userLabel");if(user&&!window.rsVerifiedName)user.textContent="Profile unavailable";console.warn("Roblox profile lookup failed",e);return false}
  };
- const previousSessionRefresh=window.rsRefreshRobloxHeader;
- window.rsRefreshRobloxHeader=async()=>{const result=await previousSessionRefresh();window.rsApplyDashboardVisibility();return result};
  window.rsRefreshRobloxHeader();
 })();
 </script>

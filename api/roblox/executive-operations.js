@@ -68,7 +68,7 @@ module.exports=async function(req,res){
    if(!shiftType||shiftDate!==today||!timeSlot)return send(res,400,{error:"Choose a valid shift type, current date, and time slot."});
    const recent=await request("management_shift_logs?select=id,shift_date,time_slot,created_at,status&host_id=eq."+encodeURIComponent(userId)+"&order=created_at.desc&limit=30");
    const lastClaim=(recent||[]).find(x=>x.status==="Claimed");
-   if(lastClaim&&Date.now()-new Date(lastClaim.created_at).getTime()<30*60*1000)return send(res,429,{error:"Please wait 30 minutes between shift claims."});
+   if(lastClaim&&Date.now()-new Date(lastClaim.created_at).getTime()<90*60*1000){const elapsed=Date.now()-new Date(lastClaim.created_at).getTime();const remaining=Math.ceil((90*60*1000-elapsed)/60000);return send(res,429,{error:"Please wait about "+remaining+" more minute(s) before claiming another shift. The cooldown is 90 minutes."});}
    if((recent||[]).some(x=>x.status==="Claimed"&&x.shift_date===shiftDate&&x.time_slot===timeSlot))return send(res,409,{error:"You already claimed this shift time slot."});
    const row={host_id:userId,host_name:userName,host_role:access.roleName,shift_type:shiftType,shift_date:shiftDate,time_slot:timeSlot,co_host:"",overseer:"",status:"Claimed",details:"Management shift claim submitted for HR oversight.",created_at:new Date().toISOString()};
    const saved=await request("management_shift_logs",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(row)});

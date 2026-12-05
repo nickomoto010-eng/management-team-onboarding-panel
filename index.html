@@ -31,13 +31,17 @@
 <section class="hero"><h2 id="heroTitle">Dashboard</h2><p id="heroDesc">Your management overview — build, lead, and grow.</p></section>
 <div id="content"></div><div class="footer">🛒 Random Supermarket • Management Team Onboarding Panel • v1.0</div></main></div><div class="toast" id="toast"></div><script>
 /* Shared Roblox session lookup: coalesce the dashboard's repeated checks into one request. */
-window.rsGetSessionResponse=window.rsGetSessionResponse||(()=>{
- let pending=null,until=0;
- return ()=>{
-  if(pending&&Date.now()<until)return pending.then(data=>({ok:true,json:async()=>data}));
-  until=Date.now()+8000;
-  pending=window.rsGetSessionResponse().then(r=>r.json()).catch(()=>({authenticated:false}));
-  return pending.then(data=>({ok:true,json:async()=>data}));
+window.rsGetSessionResponse=(()=>{
+ let pending=null,cached=null,until=0;
+ return async(force=false)=>{
+  if(!force&&cached&&Date.now()<until)return {ok:true,status:cached.authenticated?200:401,json:async()=>cached};
+  if(!force&&pending)return pending;
+  pending=fetch("/api/auth/roblox/me",{method:"GET",credentials:"same-origin",cache:"no-store"})
+   .then(async response=>({ok:response.ok,status:response.status,json:async()=>await response.clone().json()}))
+   .then(async response=>{cached=await response.json();until=Date.now()+5000;return {ok:response.ok,status:response.status,json:async()=>cached};})
+   .catch(()=>{cached={authenticated:false};until=Date.now()+1500;return {ok:false,status:0,json:async()=>cached};})
+   .finally(()=>{pending=null;});
+  return pending;
  };
 })();
 </script>
@@ -124,19 +128,20 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
     if(new URLSearchParams(location.search).get("roblox")==="connected"){history.replaceState({},document.title,location.pathname);toast("Roblox account connected.");}
   }
   document.getElementById("robloxLogin").addEventListener("click",async()=>{
-    const existingResponse=await window.rsGetSessionResponse();
-    const existingSession=await existingResponse.json();
-    if(existingSession.authenticated){
-      robloxUser=existingSession.profile;groupAccess=existingSession.group||{};
-      document.getElementById("robloxAuthBar")?.remove();
-      toast("You're already signed in with Roblox.");
-      updateAuthBar();
-      return;
-    }
-
-    const button=document.getElementById("robloxLogin");button.disabled=true;button.textContent="Connecting…";
+    const button=document.getElementById("robloxLogin");
+    if(!button)return;
+    button.disabled=true;button.textContent="Connecting…";
     try{
-      const cfgRes=await fetch("/api/auth/roblox/config",{cache:"no-store"});
+      const existingResponse=await window.rsGetSessionResponse(true);
+      const existingSession=await existingResponse.json();
+      if(existingSession.authenticated){
+        robloxUser=existingSession.profile;groupAccess=existingSession.group||{};
+        document.getElementById("robloxAuthBar")?.remove();
+        updateAuthBar();
+        toast("You're already signed in with Roblox.");
+        return;
+      }
+      const cfgRes=await fetch("/api/auth/roblox/config",{cache:"no-store",credentials:"same-origin"});
       const cfg=await cfgRes.json();if(!cfgRes.ok)throw new Error(cfg.error||"Could not load Roblox login settings.");
       const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);
       const verifier=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");

@@ -27,7 +27,7 @@
 <nav id="nav">
 <button class="active" data-page="Dashboard">🏠 Dashboard</button><button data-page="My Quota">☑ My Quota</button><button data-page="Management Team">👥 Management Team</button><button data-page="HR Dashboard">🛡 HR Dashboard</button><button data-page="Staffing">🧑‍🤝‍🧑 Staffing</button><button data-page="Recruitment">📨 Recruitment</button><button data-page="Shift Center">🗓 Shift Center</button><button data-page="Handbooks">📖 Handbooks</button><button data-page="Announcements">📢 Announcements</button><button data-page="Reports">📊 Reports</button><button data-page="Settings">⚙ Settings</button>
 </nav><div class="side-note"><b>Stronger Team.<br>A Better Store.</b><p class="muted">Build. Lead. Grow.</p></div></aside>
-<main><div class="top"><div class="welcome">📣 Welcome to the Random Supermarket Management Panel!</div><div class="profile"><div class="profile-avatar" id="profileAvatar"><span>👤</span></div><div class="profile-meta"><b id="userLabel">UsernameHere</b><span id="rankLabel">👑 Store Manager</span></div><div class="profile-brand" title="Random Supermarket">🛒</div></div></div>
+<main><div class="top"><div class="welcome">📣 Welcome to the Random Supermarket Management Panel!</div><div class="profile"><div class="profile-avatar" id="profileAvatar"><span>👤</span></div><div class="profile-meta"><b id="userLabel">Loading Roblox profile…</b><span id="rankLabel">👑 Store Manager</span></div><div class="profile-brand" title="Random Supermarket">🛒</div></div></div>
 <section class="hero"><h2 id="heroTitle">Dashboard</h2><p id="heroDesc">Your management overview — build, lead, and grow.</p></section>
 <div id="content"></div><div class="footer">🛒 Random Supermarket • Management Team Onboarding Panel • v1.0</div></main></div><div class="toast" id="toast"></div><script>
 /* Shared Roblox session lookup: coalesce the dashboard's repeated checks into one request. */
@@ -53,7 +53,7 @@ const quotaRules={
 "Store Coordinator":{normal:[["Host a shift","1 shift","shifts",1],["Chat messages","20 messages","messages",20]],alt:[["Replace hosting","30 chat messages","messages",30]]},
 "Store Director":{normal:[["Host a Recruitment Shift","1 Recruitment Shift","recruitment",1],["Chat messages","5 messages","messages",5]],alt:[["Replace hosting","30 chat messages","messages",30]]}};
 const pages={"Dashboard":["Dashboard","Your management overview — build, lead, and grow."],"My Quota":["My Weekly Quota","Normal and alternative quota progress are tracked separately and reset each Monday."],"Management Team":["Management Team","Meet the team and view management ranks."],"HR Dashboard":["HR Dashboard","Review alternative quota submissions and staff activity."],"Staffing":["Staffing","Review staffing coverage and shift activity."],"Recruitment":["Recruitment","Track applicants and recruitment activity."],"Shift Center":["Shift Center","Claim, manage, and track your shifts."],"Handbooks":["Handbooks & Resources","Access important documents, rules, and guides."],"Announcements":["Announcements","The latest updates from Random Supermarket."],"Reports":["History & Reports","Review quota submissions and management activity."],"Settings":["Settings","Manage your profile and demo preferences."]};
-const state={user:localStorage.getItem("mtp_user")||"UsernameHere",rank:localStorage.getItem("mtp_rank")||"Store Manager",normal:JSON.parse(localStorage.getItem("mtp_normal")||"{}"),alt:JSON.parse(localStorage.getItem("mtp_alt")||"{}"),claims:JSON.parse(localStorage.getItem("mtp_claims")||"[]"),submissions:JSON.parse(localStorage.getItem("mtp_submissions")||"[]")};
+const state={user:(()=>{const saved=(localStorage.getItem("mtp_user")||"").trim();return saved&&saved!=="UsernameHere"?saved:"Loading Roblox profile…";})(),rank:localStorage.getItem("mtp_rank")||"Store Manager",normal:JSON.parse(localStorage.getItem("mtp_normal")||"{}"),alt:JSON.parse(localStorage.getItem("mtp_alt")||"{}"),claims:JSON.parse(localStorage.getItem("mtp_claims")||"[]"),submissions:JSON.parse(localStorage.getItem("mtp_submissions")||"[]")};
 function persist(){localStorage.setItem("mtp_user",state.user);localStorage.setItem("mtp_rank",state.rank);for(const k of ["normal","alt","claims","submissions"])localStorage.setItem("mtp_"+k,JSON.stringify(state[k]));}
 function weekKey(){const d=new Date();const day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);d.setHours(0,0,0,0);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function key(kind,i){return weekKey()+"_"+state.rank+"_"+kind+"_"+i}function getVal(kind,i){return Number(state[kind][key(kind,i)]||0)}function setVal(kind,i,v){state[kind][key(kind,i)]=v;persist();render("My Quota")}
@@ -1211,13 +1211,27 @@ button,a,input,select{max-width:100%}
  window.rsRefreshRobloxHeader=async function(){
   try{
    const response=await fetch("/api/auth/roblox/me",{credentials:"same-origin",cache:"no-store"});
-   const data=await response.json();
-   if(!response.ok||!data.authenticated||!data.profile)return false;
+   const data=await response.json().catch(()=>({}));
+   // The API can return HTTP 502 for a group-check problem while still
+   // returning the authenticated Roblox profile. Keep the profile in that case.
+   if(!data.authenticated||!data.profile){
+    const user=document.getElementById("userLabel");
+    const rank=document.getElementById("rankLabel");
+    if(user&&!window.rsVerifiedName)user.textContent="Not signed in";
+    if(rank&&!window.rsVerifiedRole)rank.textContent="Roblox account not connected";
+    return false;
+   }
    window.rsCurrentGroupAccess=data.group||{};
    window.rsSetRobloxProfile(data.profile);
    window.rsApplyDashboardVisibility(data.group||{});
+   if(!response.ok)console.warn("Roblox profile loaded, but group verification returned:",response.status,data.error||"Unknown error");
    return true;
-  }catch(error){console.warn("Could not load Roblox profile header:",error);return false;}
+  }catch(error){
+   console.warn("Could not load Roblox profile header:",error);
+   const user=document.getElementById("userLabel");
+   if(user&&!window.rsVerifiedName)user.textContent="Profile unavailable";
+   return false;
+  }
  };
  window.rsRefreshRobloxHeader();
 })();

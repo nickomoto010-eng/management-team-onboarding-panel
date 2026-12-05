@@ -1,0 +1,96 @@
+const {cookies,decrypt,getGroupAccess,required}=require("../_lib/roblox");
+function send(res,status,payload){return res.status(status).json(payload);}
+function bodyObject(value){return value&&typeof value==="object"&&!Array.isArray(value)?value:{};}
+function clean(value,max=500){return String(value??"").trim().slice(0,max);}
+module.exports=async function(req,res){
+ res.setHeader("Cache-Control","no-store");
+ if(!["GET","POST"].includes(req.method))return send(res,405,{error:"Method not allowed"});
+ try{
+  const session=decrypt(cookies(req).mtp_session);
+  if(!session||!session.profile?.id)return send(res,401,{error:"Roblox sign-in required."});
+  const access=await getGroupAccess(session.profile.id);
+  if(!access.verified)return send(res,403,{error:"Verified Random Supermarket group membership is required."});
+  const userId=String(session.profile.id);
+  const userName=clean(session.profile.name||session.profile.username||"Roblox User",64);
+  const isPresident=access.isPresidentOrAbove===true;
+  const isMr=access.isMr===true;
+  if(req.method==="GET"&&!isPresident&&!isMr)return send(res,403,{error:"This operations feed is available to MR and President-rank members."});
+  const base=required("SUPABASE_URL").replace(/\/+$/,"");
+  const key=required("SUPABASE_SERVICE_ROLE_KEY");
+  const headers={apikey:key,Authorization:"Bearer "+key,Accept:"application/json","Content-Type":"application/json"};
+  const request=async(path,options={})=>{
+   const response=await fetch(base+"/rest/v1/"+path,{...options,headers:{...headers,...options.headers}});
+   const raw=await response.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{}
+   if(!response.ok){const error=new Error(data.message||data.hint||data.details||"Operations database request failed ("+response.status+").");error.status=response.status;throw error;}
+   return data;
+  };
+  const writeLog=async(eventType,department,target,status,details)=>{
+   const row={actor_id:userId,actor_name:userName,actor_role:access.roleName,department,event_type:eventType,target,status,details,created_at:new Date().toISOString()};
+   return request("management_activity_logs",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(row)});
+  };
+  if(req.method==="GET"){
+   if(!isPresident){
+    const [requests,shifts]=await Promise.all([
+     request("management_mr_requests?select=id,request_type,start_date,end_date,reason,status,review_note,created_at,reviewed_at&requester_id=eq."+encodeURIComponent(userId)+"&order=created_at.desc&limit=30"),
+     request("management_shift_logs?select=id,shift_type,shift_date,time_slot,co_host,overseer,status,details,created_at&host_id=eq."+encodeURIComponent(userId)+"&order=created_at.desc&limit=30")
+    ]);
+    return send(res,200,{requests,shifts,viewerRole:access.roleName});
+   }
+   const [logs,requests,shifts,applications,quotas]=await Promise.all([
+    request("management_activity_logs?select=*&order=created_at.desc&limit=150"),
+    request("management_mr_requests?select=*&order=created_at.desc&limit=150"),
+    request("management_shift_logs?select=*&order=created_at.desc&limit=150"),
+    request("applications?select=id,application_type,roblox_user_id,roblox_username,discord_username,status,created_at&order=created_at.desc&limit=200"),
+    request("management_quota_records?select=user_id,username,role_name,quota_week,normal_progress,alternative_progress,updated_at&order=updated_at.desc&limit=500")
+   ]);
+   return send(res,200,{logs,requests,shifts,applications,quotas,viewerRole:access.roleName});
+  }
+  const body=bodyObject(req.body),action=clean(body.action,40);
+  if(action==="mr_request"){
+   if(!isMr)return send(res,403,{error:"Only verified MR members can submit these requests."});
+   const type=body.requestType==="loa"?"Leave of absence":body.requestType==="quota_exemption"?"Quota exemption":"";
+   const reason=clean(body.reason,1200),startDate=clean(body.startDate,10),endDate=clean(body.endDate,10);
+   if(!type)return send(res,400,{error:"Choose a valid request type."});
+   if(reason.length<10)return send(res,400,{error:"Please provide at least 10 characters explaining your request."});
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(startDate)||!/^\d{4}-\d{2}-\d{2}$/.test(endDate)||endDate<startDate)return send(res,400,{error:"Enter a valid start and end date."});
+   const row={requester_id:userId,requester_name:userName,requester_role:access.roleName,request_type:type,start_date:startDate,end_date:endDate,reason,status:"Pending",created_at:new Date().toISOString()};
+   const saved=await request("management_mr_requests",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(row)});
+   const item=Array.isArray(saved)?saved[0]:saved;
+   await writeLog("MR request submitted","MR",userName,"Pending",type+" · "+startDate+" to "+endDate+" · "+reason);
+   return send(res,201,{request:item});
+  }
+  if(action==="shift_log"){
+   if(!isMr)return send(res,403,{error:"Only verified MR members can submit hosted-shift logs."});
+   const shiftType=clean(body.shiftType,80),shiftDate=clean(body.shiftDate,10),timeSlot=clean(body.timeSlot,80);
+   if(!shiftType||!/^\d{4}-\d{2}-\d{2}$/.test(shiftDate)||!timeSlot)return send(res,400,{error:"Shift type, date, and time slot are required."});
+   const row={host_id:userId,host_name:userName,host_role:access.roleName,shift_type:shiftType,shift_date:shiftDate,time_slot:timeSlot,co_host:clean(body.coHost,64),overseer:clean(body.overseer,64),status:"Hosted",details:clean(body.details,500),created_at:new Date().toISOString()};
+   const saved=await request("management_shift_logs",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(row)});
+   const item=Array.isArray(saved)?saved[0]:saved;
+   await writeLog("Shift hosted","MR",userName,"Recorded",shiftType+" · "+shiftDate+" · "+timeSlot+(row.co_host?" · Co-host: "+row.co_host:"")+(row.overseer?" · Overseer: "+row.overseer:""));
+   return send(res,201,{shift:item});
+  }
+  if(action==="decision"){
+   if(!isPresident)return send(res,403,{error:"President rank and above is required to approve or deny MR requests."});
+   const id=Number(body.requestId),status=body.status==="Approved"?"Approved":body.status==="Denied"?"Denied":"";
+   const reviewNote=clean(body.reviewNote,800);
+   if(!Number.isInteger(id)||id<1||!status)return send(res,400,{error:"A valid request and decision are required."});
+   const query=new URLSearchParams({id:"eq."+id,status:"eq.Pending",select:"*"});
+   const updated=await request("management_mr_requests?"+query.toString(),{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({status,reviewer_id:userId,reviewer_name:userName,reviewer_role:access.roleName,review_note:reviewNote,reviewed_at:new Date().toISOString()})});
+   if(!Array.isArray(updated)||!updated.length)return send(res,409,{error:"This request was already reviewed or could not be found."});
+   const item=updated[0];
+   await writeLog(status==="Approved"?"MR request approved":"MR request denied","Presidential",item.requester_name,status,item.request_type+" · "+(reviewNote||item.reason));
+   return send(res,200,{request:item});
+  }
+  if(action==="audit"){
+   if(!isPresident)return send(res,403,{error:"President rank and above is required to create executive audit entries."});
+   const eventType=clean(body.eventType,100),target=clean(body.target,100),details=clean(body.details,1500);
+   if(!eventType||details.length<5)return send(res,400,{error:"Choose a log type and enter at least 5 characters of details."});
+   const saved=await writeLog(eventType,"Presidential",target,"Recorded",details);
+   return send(res,201,{log:Array.isArray(saved)?saved[0]:saved});
+  }
+  return send(res,400,{error:"Unknown operations action."});
+ }catch(error){
+  console.error("Executive operations API error:",error);
+  return send(res,error.status||500,{error:"The management operations service is unavailable.",detail:error.message});
+ }
+};

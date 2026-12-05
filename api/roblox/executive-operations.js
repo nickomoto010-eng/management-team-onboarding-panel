@@ -80,7 +80,7 @@ module.exports=async function(req,res){
    const shiftId=Number(body.shiftId),role=body.role==="co_host"?"co_host":body.role==="overseer"?"overseer":"";
    if(!Number.isInteger(shiftId)||shiftId<1||!role)return send(res,400,{error:"Choose a valid shift and role."});
    const normalizedRole=String(access.roleName||"").trim().toLowerCase();
-   const canCoHost=isMr||isHr||access.isPresidential===true||isPresident;
+   const canCoHost=isMr||isHr||normalizedRole==="staffing aspirant"||access.isPresidential===true||isPresident;
    const canOversee=normalizedRole==="staffing aspirant"||normalizedRole==="store director";
    if(role==="co_host"&&!canCoHost)return send(res,403,{error:"Co-hosting is available to verified MR members and above."});
    if(role==="overseer"&&!canOversee)return send(res,403,{error:"Overseer is limited to Staffing Aspirant and Store Director."});

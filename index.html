@@ -172,7 +172,11 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
       const cfgResponse=await fetch("/api/auth/roblox/start",{method:"POST",credentials:"same-origin",cache:"no-store"});
       const cfg=await cfgResponse.json().catch(()=>({}));
       if(!cfgResponse.ok)throw new Error(cfg.error||"Roblox login settings could not be loaded.");
-      if(!cfg.authorizationUrl)throw new Error("The Roblox authorization URL was not returned.");
+      if(!cfg.authorizationUrl||!cfg.state||!cfg.codeVerifier||!cfg.clientId||!cfg.redirectUri)throw new Error("Roblox did not return the required secure sign-in details.");
+      sessionStorage.setItem("rs_roblox_oauth_state",cfg.state);
+      sessionStorage.setItem("rs_roblox_oauth_verifier",cfg.codeVerifier);
+      sessionStorage.setItem("rs_roblox_oauth_client",cfg.clientId);
+      sessionStorage.setItem("rs_roblox_oauth_redirect",cfg.redirectUri);
       window.location.assign(cfg.authorizationUrl);
     }catch(error){showError(error&&error.message?error.message:"Unexpected sign-in error.");}
   });

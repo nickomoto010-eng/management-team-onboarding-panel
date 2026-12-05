@@ -1275,6 +1275,7 @@ button,a,input,select{max-width:100%}
   if(page==="MR Shift Oversight"){priorRender("HR Dashboard");const target=document.getElementById("rsHrShiftOversight");if(target)target.scrollIntoView({behavior:"smooth",block:"start"});}
   else priorRender(page);
   const content=document.getElementById("content");
+  if(page==="Shift Center"&&!document.getElementById("rsMrShiftBoard")){const panel=document.createElement("section");panel.className="hr-panel";panel.style.marginTop="14px";const heading=document.createElement("h3");heading.textContent="🤝 Shared MR Shift Board";panel.appendChild(heading);const note=document.createElement("p");note.className="muted";note.textContent="Verified management members can claim an open co-host or overseer role. Each role can only be claimed once.";panel.appendChild(note);const board=document.createElement("div");board.id="rsMrShiftBoard";panel.appendChild(board);content.appendChild(panel);window.rsRefreshShiftBoards?.()}
   if(content&&!content.querySelector(".rs-workspace-back"))content.insertAdjacentHTML("afterbegin",'<button class="btn secondary rs-workspace-back" style="margin:0 0 12px" id="rsWorkspaceBack">← Back to dashboard features</button>');
   renderTeamPicture();
  };

@@ -171,8 +171,13 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
     if(!button)return;
     event.preventDefault();
     if(button.dataset.busy==="1")return;
+    // Open the authorization page in a separate browser tab/window immediately
+    // from the tap. This avoids Roblox OAuth being trapped in some mobile webviews.
+    let authWindow=null;
+    try{authWindow=window.open("about:blank","_blank");}catch{}
     button.dataset.busy="1";button.disabled=true;button.textContent="Connecting…";
     const showError=message=>{
+      try{if(authWindow&&!authWindow.closed)authWindow.close();}catch{}
       button.dataset.busy="";button.disabled=false;button.textContent="Sign in with Roblox";
       const status=document.getElementById("robloxAuthStatus");
       if(status)status.textContent="Sign-in error: "+message;
@@ -182,6 +187,7 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
       const sessionResponse=await fetch("/api/auth/roblox/me",{credentials:"same-origin",cache:"no-store"});
       const session=await sessionResponse.json().catch(()=>({authenticated:false}));
       if(session.authenticated){
+        try{if(authWindow&&!authWindow.closed)authWindow.close();}catch{}
         robloxUser=session.profile;groupAccess=session.group||{};
         updateAuthBar();
         toast("Roblox account verified. Opening your dashboard…");
@@ -191,12 +197,17 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
       const cfgResponse=await fetch("/api/auth/roblox/start",{method:"POST",credentials:"same-origin",cache:"no-store"});
       const cfg=await cfgResponse.json().catch(()=>({}));
       if(!cfgResponse.ok)throw new Error(cfg.error||"Roblox login settings could not be loaded.");
-      if(!cfg.authorizationUrl||!cfg.state||!cfg.codeVerifier||!cfg.clientId||!cfg.redirectUri)throw new Error("Roblox did not return the required secure sign-in details.");
-      sessionStorage.setItem("rs_roblox_oauth_state",cfg.state);
-      sessionStorage.setItem("rs_roblox_oauth_verifier",cfg.codeVerifier);
-      sessionStorage.setItem("rs_roblox_oauth_client",cfg.clientId);
-      sessionStorage.setItem("rs_roblox_oauth_redirect",cfg.redirectUri);
-      window.location.assign(cfg.authorizationUrl);
+      if(!cfg.authorizationUrl)throw new Error("Roblox did not return an authorization link. Please try again.");
+      sessionStorage.removeItem("rs_roblox_oauth_state");
+      sessionStorage.removeItem("rs_roblox_oauth_verifier");
+      sessionStorage.removeItem("rs_roblox_oauth_client");
+      sessionStorage.removeItem("rs_roblox_oauth_redirect");
+      if(authWindow&&!authWindow.closed){
+        authWindow.location.replace(cfg.authorizationUrl);
+      }else{
+        // Popup blockers may prevent a new tab; use the current top-level page.
+        window.location.assign(cfg.authorizationUrl);
+      }
     }catch(error){showError(error&&error.message?error.message:"Unexpected sign-in error.");}
   });
   document.getElementById("robloxLogout").addEventListener("click",async()=>{await fetch("/api/auth/roblox/logout",{method:"POST",credentials:"same-origin"});robloxUser=null;groupAccess=null;updateAuthBar();toast("Logged out of Roblox.");go("Dashboard")});

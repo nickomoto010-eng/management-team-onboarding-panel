@@ -659,7 +659,7 @@ button,a,input,select{max-width:100%}
     '<section class="pres-panel"><h3>🏢 Department Command</h3><div class="pres-actions"><button onclick="go(\'MR Dashboard\')">🧭 MR Dashboard</button><button onclick="go(\'HR Dashboard\')">🛡 HR Dashboard</button><button onclick="go(\'Management Team\')">👥 Management Team</button><button onclick="go(\'Staffing\')">🧑‍🤝‍🧑 Staffing</button></div></section>'+
     '<section class="pres-panel"><h3>📋 Executive Operations</h3><div class="pres-line"><span>Recruitment oversight</span><b>Open</b></div><div class="pres-line"><span>Shift operations</span><b>Open</b></div><div class="pres-line"><span>Weekly quota reports</span><b>Open</b></div><div class="pres-line"><span>Handbooks & policies</span><b>Open</b></div></section>'+
     '<section class="pres-panel"><h3>⚡ Quick Actions</h3><div class="pres-actions"><button onclick="go(\'Reports\')">📊 View Reports</button><button onclick="go(\'Recruitment\')">📨 Recruitment</button><button onclick="go(\'Shift Center\')">🗓 Shift Center</button><button onclick="go(\'Handbooks\')">📖 Handbooks</button></div></section>'+
-    '<section class="pres-panel"><h3>🔐 Access & Data Status</h3><div class="pres-line"><span>Roblox identity</span><b class="pill">Verified</b></div><div class="pres-line"><span>Executive access</span><b class="pill">Granted</b></div><div class="pres-line"><span>Shared department data</span><b class="pill yellow">Integration pending</b></div><p class="muted">This workspace links to existing panel sections. Live Discord logs and shared cross-dashboard records still require their integrations.</p></section>'+
+    '<section class="pres-panel pres-audit-panel"><h3>🧾 Presidential Audit Log</h3><p class="muted">Record executive decisions and oversight actions. Entries are tied to your verified Roblox account.</p><div class="field"><label>Log category</label><select id="rsPresLogType"><option>Department oversight</option><option>Quota review</option><option>Staffing decision</option><option>Policy update</option><option>Access review</option><option>Other</option></select></div><div class="field"><label>Person / department (optional)</label><input id="rsPresLogTarget" maxlength="100" placeholder="e.g. Staffing Department"></div><div class="field"><label>Details</label><textarea id="rsPresLogDetails" maxlength="1500" rows="3" placeholder="Write a factual summary of the decision or action…"></textarea></div><button class="btn" id="rsPresLogSave">Save Audit Entry</button><div id="rsPresLogStatus" class="muted">Loading recent entries…</div><div id="rsPresLogList" class="pres-log-list"></div></section>'+\n    '<section class="pres-panel"><h3>🔐 Access & Data Status</h3><div class="pres-line"><span>Roblox identity</span><b class="pill">Verified</b></div><div class="pres-line"><span>Executive access</span><b class="pill">Granted</b></div><div class="pres-line"><span>Shared department data</span><b class="pill yellow">Integration pending</b></div><p class="muted">This workspace links to existing panel sections. Live Discord logs and shared cross-dashboard records still require their integrations.</p></section>'+
    '</div></div>';
  }
  const oldRender=window.render;
@@ -854,6 +854,52 @@ button,a,input,select{max-width:100%}
   if(data.authenticated&&data.profile){window.rsRobloxUserId=String(data.profile.id||"");window.rsVerifiedRole=data.group?.roleName||"";state.rank=window.rsVerifiedRole||state.rank;persist();window.rsRefreshSharedQuota();}
  }).catch(()=>{});
  loadSession();
+})();
+</script>
+
+<style>
+.pres-audit-panel{grid-column:1/-1}.pres-audit-panel .field input,.pres-audit-panel .field textarea,.pres-audit-panel .field select{width:100%;padding:10px;border:1px solid #2869b7;border-radius:10px;background:#041744;color:#fff;resize:vertical}.pres-log-list{display:grid;gap:8px;margin-top:12px}.pres-log-entry{padding:11px;border:1px solid #1a579b;background:#061b49;border-radius:11px}.pres-log-entry b{display:block}.pres-log-entry small{color:#a9c7f2}.pres-log-entry p{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<script>
+(function(){
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ window.rsLoadPresidentialLogs=async function(){
+  const status=document.getElementById("rsPresLogStatus"),list=document.getElementById("rsPresLogList");
+  if(!list)return;
+  if(status)status.textContent="Loading recent audit entries…";
+  try{
+   const response=await fetch("/api/roblox/presidential-logs",{credentials:"same-origin",cache:"no-store"});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(data.detail||data.error||"Could not load audit entries.");
+   const logs=Array.isArray(data.logs)?data.logs:[];
+   if(status)status.textContent=logs.length+" recent entries";
+   list.innerHTML=logs.length?logs.map(log=>'<article class="pres-log-entry"><b>'+esc(log.event_type)+' · '+esc(log.target||"No target specified")+'</b><small>'+esc(log.actor_name)+' · '+esc(log.actor_role)+' · '+esc(new Date(log.created_at).toLocaleString())+'</small><p>'+esc(log.details)+'</p></article>').join(""):'<div class="empty">No presidential audit entries yet.</div>';
+  }catch(error){if(status)status.textContent="Audit log connection unavailable: "+error.message;list.innerHTML='<div class="empty">Set up the shared Supabase database to enable audit history.</div>';}
+ };
+ document.addEventListener("click",async event=>{
+  const button=event.target.closest("#rsPresLogSave");if(!button)return;
+  const eventType=document.getElementById("rsPresLogType")?.value||"";
+  const target=document.getElementById("rsPresLogTarget")?.value||"";
+  const details=document.getElementById("rsPresLogDetails")?.value||"";
+  if(details.trim().length<5){toast("Please enter at least 5 characters of log details.");return;}
+  button.disabled=true;button.textContent="Saving…";
+  try{
+   const response=await fetch("/api/roblox/presidential-logs",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({eventType,target,details})});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(data.detail||data.error||"Audit entry could not be saved.");
+   document.getElementById("rsPresLogDetails").value="";
+   document.getElementById("rsPresLogTarget").value="";
+   toast("Presidential audit entry saved.");
+   window.rsLoadPresidentialLogs();
+  }catch(error){toast(error.message);}
+  finally{button.disabled=false;button.textContent="Save Audit Entry";}
+ });
+ const previous=window.render;
+ window.render=function(page="Dashboard"){
+  const result=previous(page);
+  if(page==="Presidential Dashboard")window.rsLoadPresidentialLogs();
+  return result;
+ };
 })();
 </script>
 </body></html>

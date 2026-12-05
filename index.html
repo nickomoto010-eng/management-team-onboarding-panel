@@ -21,6 +21,7 @@
 .rs-handbooks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.rs-book{padding:12px;border:1px solid #2064ac;border-radius:11px;background:#08245b;font-size:12px}.rs-book b{display:block;margin-bottom:5px;color:#eaf5ff}.rs-staff{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid #174b91;font-size:13px}.rs-staff:last-child{border:0}.rs-dot{width:9px;height:9px;border-radius:50%;background:#22e6a2;box-shadow:0 0 8px #22e6a2}
 @media(max-width:1050px){.rs-dashboard{grid-template-columns:1fr}.rs-sidecol{display:grid;grid-template-columns:1fr 1fr;gap:12px}.rs-sidecol>*{margin:0}.rs-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.rs-profile{grid-template-columns:82px 1fr;padding:13px;gap:12px;min-height:0}.rs-avatar{width:76px;height:76px;font-size:36px}.rs-profile h2{font-size:20px}.rs-profile p{font-size:12px}.rs-stats{gap:7px}.rs-stat{padding:9px;gap:6px}.rs-stat .ico{font-size:20px}.rs-stat strong{font-size:16px}.rs-grid,.rs-sidecol{grid-template-columns:1fr}.rs-handbooks{grid-template-columns:repeat(2,minmax(0,1fr))}.rs-calendar{padding:12px}}
+  .rs-top-logout{margin-left:10px;padding:7px 12px;border:1px solid #5b8fe0;border-radius:10px;background:#102e60;color:#fff;font-weight:700;font-size:12px;white-space:nowrap}.rs-top-logout:hover{background:#174587}.rs-top-logout:disabled{opacity:.6;cursor:wait}@media(max-width:650px){.rs-top-logout{margin-left:auto;padding:7px 9px}}
 </style></head>
 <body><div class="app">
 <aside class="side"><div class="brand"><div class="cart rs-logo-mark"><span>RS</span><small>✦</small></div><h1>RANDOM<br>SUPERMARKET</h1><small>Management Team Onboarding</small></div>
@@ -96,6 +97,23 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
   authBar.innerHTML='<div class="row"><div><b>Roblox account</b><small id="robloxAuthStatus">Checking sign-in…</small></div><div><button class="btn" id="robloxLogin">Sign in with Roblox</button><button class="btn secondary hidden" id="robloxLogout">Log out</button></div></div>';
   document.getElementById("content").prepend(authBar);
   let robloxUser=null,groupAccess=null;
+  const topProfile=document.querySelector("main>.top .profile");
+  if(topProfile&&!document.getElementById("rsTopLogout")){
+    const topLogout=document.createElement("button");
+    topLogout.id="rsTopLogout";topLogout.className="rs-top-logout hidden";topLogout.type="button";topLogout.textContent="Log out";
+    topLogout.setAttribute("aria-label","Log out of Roblox");
+    topProfile.appendChild(topLogout);
+    topLogout.addEventListener("click",async()=>{
+      topLogout.disabled=true;topLogout.textContent="Logging out…";
+      try{
+        const response=await fetch("/api/auth/roblox/logout",{method:"POST",credentials:"same-origin",cache:"no-store"});
+        if(!response.ok)throw new Error("The server could not end your Roblox session. Please try again.");
+        sessionStorage.removeItem("rs_roblox_oauth_state");sessionStorage.removeItem("rs_roblox_oauth_verifier");sessionStorage.removeItem("rs_roblox_oauth_client");sessionStorage.removeItem("rs_roblox_oauth_redirect");
+        robloxUser=null;groupAccess=null;window.rsVerifiedProfile=null;window.rsVerifiedName=null;window.rsRobloxAvatarUrl=null;window.rsCurrentGroupAccess=null;
+        location.replace("/");
+      }catch(error){topLogout.disabled=false;topLogout.textContent="Log out";toast(error.message||"Could not log out.");}
+    });
+  }
   const originalRender=render;
   function accessPage(p){
     const president=!!(groupAccess&&groupAccess.verified&&(groupAccess.isPresidentOrAbove===true||String(groupAccess.roleName||"").trim().toLowerCase()==="president"));
@@ -126,8 +144,9 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
     window.rsCurrentGroupAccess=groupAccess;
     const status=document.getElementById("robloxAuthStatus"),login=document.getElementById("robloxLogin"),logout=document.getElementById("robloxLogout");
     if(!status)return;
-    if(robloxUser){status.textContent=robloxUser.name+" (@"+(robloxUser.username||"unknown")+") · "+(groupAccess?.roleName||"Group role not verified");login.classList.add("hidden");logout.classList.remove("hidden");document.getElementById("robloxAuthBar")?.classList.add("hidden");}
-    else {status.textContent="Not signed in. Sign in to verify your Roblox profile and group role.";login.classList.remove("hidden");logout.classList.add("hidden")}
+    const topLogout=document.getElementById("rsTopLogout");
+    if(robloxUser){status.textContent=robloxUser.displayName||robloxUser.name||robloxUser.username||"Roblox account";login.classList.add("hidden");logout.classList.remove("hidden");if(topLogout)topLogout.classList.remove("hidden");document.getElementById("robloxAuthBar")?.classList.add("hidden");}
+    else {status.textContent="Not signed in. Sign in to verify your Roblox profile and group role.";login.classList.remove("hidden");logout.classList.add("hidden");if(topLogout)topLogout.classList.add("hidden")}
     const president=!!(groupAccess&&groupAccess.verified&&(groupAccess.isPresidentOrAbove===true||String(groupAccess.roleName||"").trim().toLowerCase()==="president"));
     const hr=!!(groupAccess&&groupAccess.isHrOrAbove===true);
     const mr=!!(groupAccess&&groupAccess.isManagement===true);

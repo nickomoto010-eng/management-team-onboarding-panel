@@ -63,11 +63,10 @@ async function getGroupAccess(userId){
  if(![assistantRank,directorRank].every(Number.isFinite))throw new Error("Roblox returned an invalid MR access threshold rank.");
  if(assistantRank>directorRank)throw new Error("The Store Assistant and Store Director rank order is inconsistent in the Roblox group.");
  const normalizedRole=roleName.toLowerCase();
- const presidentialRoles=new Set(["vice president","president","vice chairperson","store chairperson"]);
- const isPresidential=presidentialRoles.has(normalizedRole);
  const presidentRole=findRole("President");
  const presidentRank=Number(presidentRole?.rank);
  const isPresidentOrAbove=!!presidentRole&&Number.isFinite(presidentRank)&&memberRank>=presidentRank;
+ const isPresidential=normalizedRole==="vice president"||isPresidentOrAbove;
  const isMr=memberRank>=assistantRank&&memberRank<=directorRank;
  const isHr=normalizedRole==="staffing department";
  return {

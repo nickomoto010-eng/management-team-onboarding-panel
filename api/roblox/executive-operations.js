@@ -77,7 +77,7 @@ module.exports=async function(req,res){
    return send(res,201,{shift:item});
   }
   if(action==="shift_decision"){
-   if(!isHr&&!isPresident)return send(res,403,{error:"Verified HR or Presidential access is required to review shift claims."});
+   if(!isHr&&!isPresident&&access.isPresidential!==true)return send(res,403,{error:"Verified HR or Presidential access is required to review shift claims."});
    const id=Number(body.shiftId),status=body.status==="Approved"?"Approved":body.status==="Denied"?"Denied":"";
    const note=clean(body.reviewNote,500);
    if(!Number.isInteger(id)||id<1||!status)return send(res,400,{error:"A valid shift and approval decision are required."});

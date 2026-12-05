@@ -12,7 +12,7 @@
 /* Reference dashboard layout: blue neon Random Supermarket management UI */
 .rs-dashboard{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:14px}
 .rs-main{min-width:0}.rs-profile{display:grid;grid-template-columns:170px minmax(0,1fr);gap:18px;align-items:center;padding:20px;background:linear-gradient(110deg,#073d92,#071d50 68%,#064c94);border:1px solid #168bff;border-radius:17px;box-shadow:0 0 22px #078bff35;margin-bottom:13px;min-height:190px}
-.rs-avatar{width:142px;height:142px;border-radius:50%;border:4px solid #22caff;box-shadow:0 0 22px #08aaff99;display:grid;place-items:center;font-size:64px;background:radial-gradient(circle,#164e9b,#061536)}
+.rs-avatar{width:142px;height:142px;border-radius:50%;border:4px solid #22caff;box-shadow:0 0 22px #08aaff99;display:grid;place-items:center;font-size:64px;background:radial-gradient(circle,#164e9b,#061536)}.rs-avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}.rs-avatar .rs-avatar-fallback{width:100%;height:100%;border-radius:50%;place-items:center;font-size:54px}
 .rs-profile h2{font-size:27px;margin:3px 0}.rs-profile p{margin:5px 0;color:#c6dcff}.rs-role{display:inline-block;margin:7px 0;padding:6px 13px;border-radius:20px;background:#123f82;border:1px solid #28aaff;color:#fff;font-weight:800}
 .rs-calendar{padding:14px;background:linear-gradient(145deg,#092b6a,#06163c);border:1px solid #176bd5;border-radius:16px;margin-bottom:13px}
 .rs-cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.rs-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:12px}.rs-cal-grid span{padding:6px 0;border-radius:7px;color:#c5dcff}.rs-cal-grid .today{background:#087dff;color:white;font-weight:800;box-shadow:0 0 10px #08aaff}
@@ -251,7 +251,7 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
   const user=esc(robloxDisplayName()), role=esc(window.rsVerifiedRole||state.rank);
   const staff=robloxDisplayName();
   return '<div class="rs-dashboard"><div class="rs-main">'+
-   '<section class="rs-profile"><div class="rs-avatar">🧑🏻‍💼</div><div><span class="rs-role">👑 '+role+'</span><h2>'+user+'</h2><p>Welcome back! Keep up the great work and complete your weekly quota.</p><p><b>🛒 Random Supermarket</b> · Management Team</p></div></section>'+
+   '<section class="rs-profile"><div class="rs-avatar"><img src="'+esc(window.rsRobloxAvatarUrl||"")+'" alt="Roblox profile avatar" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\'"><span class="rs-avatar-fallback" style="display:none">👤</span></div><div><span class="rs-role">👑 '+role+'</span><h2>'+user+'</h2><p>Welcome back! Keep up the great work and complete your weekly quota.</p><p><b>🛒 Random Supermarket</b> · Management Team</p></div></section>'+
    '<div class="rs-stats">'+
     '<div class="rs-stat"><span class="ico">🗓</span><div><small>Shift Claims</small><strong>'+state.claims.length+'</strong><small>This browser</small></div></div>'+
     '<div class="rs-stat"><span class="ico">◷</span><div><small>Normal Quota</small><strong>'+normal+'%</strong><small>This week</small></div></div>'+
@@ -1109,54 +1109,89 @@ button,a,input,select{max-width:100%}
 @media(max-width:600px){.dashboard-picker{grid-template-columns:1fr}.dashboard-choice{min-height:110px;padding:16px}}
 </style>
 <script>
-/* Role-based dashboard chooser:
-   HR chooses HR or MR. Presidential members choose Presidential, HR, or MR.
-   MR members open the single MR dashboard directly. */
+/* Role-based dashboard and feature pickers. */
 (function(){
- const nav=document.getElementById("nav");
- if(!nav)return;
- const hrButton=nav.querySelector('[data-page="HR Dashboard"]');
- const mrButton=nav.querySelector('[data-page="MR Dashboard"]');
+ const nav=document.getElementById("nav");if(!nav)return;
+ const hrButton=nav.querySelector('[data-page="HR Dashboard"]'),mrButton=nav.querySelector('[data-page="MR Dashboard"]');
  let presidentialButton=nav.querySelector('[data-page="Presidential Dashboard"]');
  if(!presidentialButton){presidentialButton=document.createElement("button");presidentialButton.dataset.page="Presidential Dashboard";presidentialButton.textContent="👑 Presidential Dashboard";}
  if(hrButton&&mrButton)nav.replaceChildren(presidentialButton,hrButton,mrButton);
- window.rsApplyDashboardVisibility=function(access){
-  access=access||window.rsCurrentGroupAccess||{};
-  const president=access.verified===true&&(access.isPresidentOrAbove===true||String(access.roleName||"").trim().toLowerCase()==="president");
-  const hr=access.isHrOrAbove===true;
-  const mr=access.isManagement===true;
-  if(presidentialButton)presidentialButton.classList.toggle("hidden",!president);
-  if(hrButton)hrButton.classList.toggle("hidden",!(hr&&!president));
-  if(mrButton)mrButton.classList.toggle("hidden",!(mr&&!hr&&!president));
- };
- window.rsApplyDashboardVisibility();
  const baseRender=window.render;
  const isPresident=()=>{const a=window.rsCurrentGroupAccess||{};return a.verified===true&&(a.isPresidentOrAbove===true||String(a.roleName||"").trim().toLowerCase()==="president")};
  const isHr=()=>{const a=window.rsCurrentGroupAccess||{};return a.isHrOrAbove===true};
- const picker=(heading,description,choices)=>{
-  document.getElementById("heroTitle").textContent=heading;
-  document.getElementById("heroDesc").textContent=description;
-  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===window.currentPage));
-  document.getElementById("content").innerHTML=
-   '<div class="hero" style="margin-top:14px"><h2>🧭 Choose a workspace</h2><p>'+description+'</p></div>'+
-   '<div class="dashboard-picker">'+choices.map(c=>'<button class="dashboard-choice" onclick="window.rsChooseDashboard(\''+c.page+'\')"><div style="font-size:30px">'+c.icon+'</div><strong>'+c.title+'</strong><span>'+c.description+'</span></button>').join("")+'</div>';
+ window.rsApplyDashboardVisibility=function(access){
+  access=access||window.rsCurrentGroupAccess||{};
+  const president=access.verified===true&&(access.isPresidentOrAbove===true||String(access.roleName||"").trim().toLowerCase()==="president");
+  const hr=access.isHrOrAbove===true,mr=access.isManagement===true;
+  presidentialButton.classList.toggle("hidden",!president);
+  if(hrButton)hrButton.classList.toggle("hidden",!(hr&&!president));
+  if(mrButton)mrButton.classList.toggle("hidden",!(mr&&!hr&&!president));
  };
- window.rsChooseDashboard=function(page){baseRender(page);};
+ const toolSets={
+  presidential:{title:"Presidential Team",desc:"Choose an executive workspace or a management tool.",items:[
+   ["Presidential Dashboard","👑","Presidential Command Center","Executive oversight, approvals, organization logs, and quota reviews."],
+   ["HR Dashboard","🛡","HR Operations","Recruitment, staffing, HR reviews, and applications."],
+   ["MR Dashboard","🧭","MR Operations","MR requests, hosted shift records, and management tools."],
+   ["Shift Center","🗓","Shift Center","View and manage shift claims and hosted shifts."],
+   ["Reports","📊","Reports & History","Review activity and management records."]
+  ]},
+  hr:{title:"HR Team",desc:"Choose an HR or MR tool. HR members can access both workspaces.",items:[
+   ["HR Dashboard","🛡","HR Operations","Review applications, staffing activity, and quota submissions."],
+   ["MR Dashboard","🧭","MR Operations","Access MR requests, shift logs, and management tools."],
+   ["Shift Center","🗓","Shift Center","Manage shift claims and shift activity."],
+   ["Recruitment","📨","Recruitment","Review recruitment information and applicants."],
+   ["Staffing","👥","Staffing","View staffing coverage and team activity."],
+   ["Reports","📊","Reports & History","Review submissions and shift records."]
+  ]},
+  mr:{title:"Management Team",desc:"Choose an MR tool. Staffing handbooks are not included here.",items:[
+   ["My Quota","☑","My Weekly Quota","Track your normal and alternative quota progress."],
+   ["Shift Center","🗓","Shift Center","Claim shifts and review your shift activity."],
+   ["Management Team","👥","Team Directory","View the management team."],
+   ["Announcements","📢","Announcements","Read Random Supermarket updates."],
+   ["Reports","📊","Reports & History","Review your management records."]
+  ]}
+ };
+ let currentSet="mr";
+ function showTools(which){
+  currentSet=which;const set=toolSets[which];window.currentPage=which==="presidential"?"Presidential Dashboard":which==="hr"?"HR Dashboard":"MR Dashboard";
+  document.getElementById("heroTitle").textContent=set.title+" Workspace";
+  document.getElementById("heroDesc").textContent=set.desc;
+  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===window.currentPage));
+  document.getElementById("content").innerHTML='<div class="dashboard-picker">'+set.items.map(x=>'<button class="dashboard-choice" onclick="window.rsOpenTool(\''+x[0]+'\')"><div style="font-size:30px">'+x[1]+'</div><strong>'+x[2]+'</strong><span>'+x[3]+'</span></button>').join("")+'</div>';
+ }
+ window.rsOpenTool=function(page){
+  if(page==="Presidential Dashboard"&&!isPresident()){toast("Presidential access required.");return}
+  if(page==="HR Dashboard"&&!(isHr()||isPresident())){toast("HR access required.");return}
+  if(page==="MR Dashboard"&&!(isHr()||isPresident()||(window.rsCurrentGroupAccess||{}).isManagement)){toast("MR access required.");return}
+  baseRender(page);
+  const content=document.getElementById("content");
+  if(content&&!content.querySelector(".rs-workspace-back"))content.insertAdjacentHTML("afterbegin",'<button class="btn secondary rs-workspace-back" style="margin:0 0 12px" onclick="window.rsBackToWorkspace()">← Back to workspace tools</button>');
+ };
+ window.rsBackToWorkspace=function(){showTools(currentSet)};
+ window.rsChooseDashboard=function(page){
+  if(page==="Presidential Dashboard"){if(!isPresident())return toast("Presidential access required.");showTools("presidential");}
+  else if(page==="HR Dashboard"){if(!(isHr()||isPresident()))return toast("HR access required.");showTools("hr");}
+  else if(page==="MR Dashboard"){if(!(isHr()||isPresident()||(window.rsCurrentGroupAccess||{}).isManagement))return toast("MR access required.");showTools("mr");}
+ };
  window.render=function(page="Dashboard"){
-  if(page==="HR Dashboard" && (isHr()||isPresident())){
-   window.currentPage=page;
-   const choices=[{page:"HR Dashboard",icon:"🛡",title:"HR Dashboard",description:"Staffing operations, recruitment applications, quota reviews, and HR records."},{page:"MR Dashboard",icon:"🧭",title:"MR Dashboard",description:"MR quotas, shift tools, management activities, and team resources."}];
-   picker("HR Workspace","Choose the HR or MR workspace you want to open.",choices);
-   return;
-  }
-  if(page==="Presidential Dashboard" && isPresident()){
-   window.currentPage=page;
-   const choices=[{page:"Presidential Dashboard",icon:"👑",title:"Presidential Dashboard",description:"Executive command center, organization logs, approvals, and oversight."},{page:"HR Dashboard",icon:"🛡",title:"HR Dashboard",description:"Staffing operations, recruitment applications, quota reviews, and HR records."},{page:"MR Dashboard",icon:"🧭",title:"MR Dashboard",description:"MR quotas, shift tools, management activities, and team resources."}];
-   picker("Presidential Workspace","As a Presidential Team member, choose any management workspace.",choices);
-   return;
-  }
+  if(page==="HR Dashboard"&&(isHr()||isPresident())){showTools("hr");return}
+  if(page==="Presidential Dashboard"&&isPresident()){showTools("presidential");return}
+  if(page==="MR Dashboard"&&(isHr()||isPresident()||(window.rsCurrentGroupAccess||{}).isManagement)){showTools("mr");return}
   return baseRender(page);
  };
+ // Receive the authenticated Roblox avatar URL and keep the profile display synchronized.
+ window.rsSetRobloxProfile=function(profile){
+  window.rsRobloxAvatarUrl=profile?.avatarHeadshotUrl||"";
+  window.rsVerifiedName=profile?.name||profile?.username||window.rsVerifiedName||"Roblox User";
+  window.rsVerifiedRole=window.rsCurrentGroupAccess?.roleName||window.rsVerifiedRole||"";
+  const avatar=document.querySelector(".rs-avatar");
+  if(avatar&&window.rsRobloxAvatarUrl)avatar.innerHTML='<img src="'+window.rsRobloxAvatarUrl+'" alt="Roblox profile avatar" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\'"><span class="rs-avatar-fallback" style="display:none">👤</span>';
+  const name=document.querySelector(".rs-profile h2");if(name)name.textContent=window.rsVerifiedName;
+ };
+ window.rsApplyDashboardVisibility();
+ fetch("/api/auth/roblox/me",{credentials:"same-origin",cache:"no-store"}).then(r=>r.json()).then(d=>{
+  if(d.authenticated){window.rsCurrentGroupAccess=d.group||{};window.rsSetRobloxProfile(d.profile||{});window.rsApplyDashboardVisibility(d.group||{});}
+ }).catch(()=>{});
 })();
 </script>
 </body></html>

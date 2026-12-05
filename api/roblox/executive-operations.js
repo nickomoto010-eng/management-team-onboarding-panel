@@ -76,6 +76,22 @@ module.exports=async function(req,res){
    await writeLog("Management shift claimed","Management",userName,"Pending",shiftType+" · "+shiftDate+" · "+timeSlot);
    return send(res,201,{shift:item});
   }
+  if(action==="shift_decision"){
+   if(!isHr&&!isPresident)return send(res,403,{error:"Verified HR or Presidential access is required to review shift claims."});
+   const id=Number(body.shiftId),status=body.status==="Approved"?"Approved":body.status==="Denied"?"Denied":"";
+   const note=clean(body.reviewNote,500);
+   if(!Number.isInteger(id)||id<1||!status)return send(res,400,{error:"A valid shift and approval decision are required."});
+   const query=new URLSearchParams({id:"eq."+id,status:"eq.Claimed",select:"*"});
+   const found=await request("management_shift_logs?"+query.toString());
+   if(!Array.isArray(found)||!found.length)return send(res,409,{error:"This shift claim is no longer pending or could not be found. Refresh the shift list."});
+   const shift=found[0];
+   const details=[clean(shift.details,350),status+" by "+userName+" ("+access.roleName+")"+(note?" · "+note:"")].filter(Boolean).join(" | ").slice(0,500);
+   const updated=await request("management_shift_logs?"+query.toString(),{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({status,details})});
+   if(!Array.isArray(updated)||!updated.length)return send(res,409,{error:"This shift claim was already reviewed. Refresh the list."});
+   const item=updated[0];
+   await writeLog("Shift claim "+status.toLowerCase(),"Management",item.host_name,status,item.shift_type+" · "+item.shift_date+" · "+item.time_slot+" · Reviewed by "+userName);
+   return send(res,200,{shift:item});
+  }
   if(action==="shift_role_claim"){
    const shiftId=Number(body.shiftId),role=body.role==="co_host"?"co_host":body.role==="overseer"?"overseer":"";
    if(!Number.isInteger(shiftId)||shiftId<1||!role)return send(res,400,{error:"Choose a valid shift and role."});

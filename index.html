@@ -1181,10 +1181,22 @@ button,a,input,select{max-width:100%}
   if(page==="Presidential Dashboard"&&isPresident()){showTools("presidential");return}
   if(page==="HR Dashboard"&&!(isHr()||isPresident())){toast("HR access required.");return}
   if(page==="MR Dashboard"&&!(isHr()||isPresident()||(window.rsCurrentGroupAccess||{}).isManagement)){toast("MR access required.");return}
-  return baseRender(page);
+  const result=baseRender(page);
+  // The legacy renderer resets the header to its demo placeholder on every page.
+  // Re-apply the verified Roblox identity after every render so it cannot be overwritten.
+  if(window.rsVerifiedProfile&&typeof window.rsSetRobloxProfile==="function"){
+   window.rsSetRobloxProfile(window.rsVerifiedProfile);
+  }else{
+   const user=document.getElementById("userLabel");
+   const rank=document.getElementById("rankLabel");
+   if(user&&window.rsVerifiedName)user.textContent=window.rsVerifiedName;
+   if(rank&&window.rsVerifiedRole)rank.textContent="👑 "+window.rsVerifiedRole;
+  }
+  return result;
  };
  // Receive the authenticated Roblox avatar URL and keep the profile display synchronized.
  window.rsSetRobloxProfile=function(profile){
+  window.rsVerifiedProfile=profile||{};
   window.rsRobloxAvatarUrl=profile?.avatarHeadshotUrl||"";
   window.rsVerifiedName=profile?.name||profile?.username||window.rsVerifiedName||"Roblox User";
   window.rsVerifiedRole=window.rsCurrentGroupAccess?.roleName||window.rsVerifiedRole||"";
@@ -1197,9 +1209,18 @@ button,a,input,select{max-width:100%}
   const name=document.querySelector(".rs-profile h2");if(name)name.textContent=window.rsVerifiedName;
  };
  window.rsApplyDashboardVisibility();
- fetch("/api/auth/roblox/me",{credentials:"same-origin",cache:"no-store"}).then(r=>r.json()).then(d=>{
-  if(d.authenticated){window.rsCurrentGroupAccess=d.group||{};window.rsSetRobloxProfile(d.profile||{});window.rsApplyDashboardVisibility(d.group||{});}
- }).catch(()=>{});
+ window.rsRefreshRobloxHeader=async function(){
+  try{
+   const response=await fetch("/api/auth/roblox/me",{credentials:"same-origin",cache:"no-store"});
+   const data=await response.json();
+   if(!response.ok||!data.authenticated||!data.profile)return false;
+   window.rsCurrentGroupAccess=data.group||{};
+   window.rsSetRobloxProfile(data.profile);
+   window.rsApplyDashboardVisibility(data.group||{});
+   return true;
+  }catch(error){console.warn("Could not load Roblox profile header:",error);return false;}
+ };
+ window.rsRefreshRobloxHeader();
 })();
 </script>
 </body></html>

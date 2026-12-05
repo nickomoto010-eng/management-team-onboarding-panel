@@ -1109,150 +1109,6 @@ button,a,input,select{max-width:100%}
 @media(max-width:600px){.dashboard-picker{grid-template-columns:1fr}.dashboard-choice{min-height:110px;padding:16px}}
 </style>
 <script>
-/* Role-based dashboard and feature pickers. */
-(function(){
- const nav=document.getElementById("nav");if(!nav)return;
- const hrButton=nav.querySelector('[data-page="HR Dashboard"]'),mrButton=nav.querySelector('[data-page="MR Dashboard"]');
- let presidentialButton=nav.querySelector('[data-page="Presidential Dashboard"]');
- if(!presidentialButton){presidentialButton=document.createElement("button");presidentialButton.dataset.page="Presidential Dashboard";presidentialButton.textContent="👑 Presidential Dashboard";}
- if(hrButton&&mrButton)nav.replaceChildren(presidentialButton,hrButton,mrButton);
- const baseRender=window.render;
- const isPresident=()=>{const a=window.rsCurrentGroupAccess||{};return a.verified===true&&(a.isPresidentOrAbove===true||String(a.roleName||"").trim().toLowerCase()==="president")};
- const isHr=()=>{const a=window.rsCurrentGroupAccess||{};return a.isHrOrAbove===true};
- window.rsApplyDashboardVisibility=function(access){
-  access=access||window.rsCurrentGroupAccess||{};
-  const president=access.verified===true&&(access.isPresidentOrAbove===true||String(access.roleName||"").trim().toLowerCase()==="president");
-  const hr=access.isHrOrAbove===true,mr=access.isManagement===true;
-  presidentialButton.classList.toggle("hidden",!president);
-  if(hrButton)hrButton.classList.toggle("hidden",!(hr&&!president));
-  if(mrButton)mrButton.classList.toggle("hidden",!(mr&&!hr&&!president));
- };
- const toolSets={
-  presidential:{title:"Presidential Dashboard",desc:"Executive oversight, leadership decisions, and organization-wide operations.",items:[
-   ["Presidential Dashboard","👑","Executive Command Center","Review executive activity, approvals, audit records, and organization status."],
-   ["Staffing","🧑‍🤝‍🧑","Staffing & Operations","Manage staffing coverage, onboarding stages, and department readiness."],
-   ["Management Team","👥","Management Directory","View the complete management roster and Roblox avatars."],
-   ["Recruitment","📨","Recruitment Oversight","Monitor application progress and recruitment activity."],
-   ["Reports","📊","Reports & Analytics","Review management activity, quota summaries, and shift records."],
-   ["Handbooks","📚","Policies & Handbooks","Open team policies, procedures, and onboarding guides."]
-  ]},
-  hr:{title:"HR Dashboard",desc:"Recruitment, member support, quota checks, and management shift oversight.",items:[
-   ["HR Dashboard","🛡","HR Operations Center","Review HR queues, quota compliance, and staffing activity."],
-   ["MR Shift Oversight","🗓","MR Shift Oversight","Review every MR hosted shift and claim available co-host or overseer roles."],
-   ["Recruitment","📨","Applications & Recruitment","Review applicant records and recruitment decisions."],
-   ["Staffing","🧑‍🤝‍🧑","Staffing & Onboarding","Coordinate onboarding stages, assignments, and readiness."],
-   ["Reports","📊","HR Reports","Review MR quotas, staffing activity, and shift history."],
-   ["Management Team","👥","Management Directory","See management members and their Roblox avatars."]
-  ]},
-  mr:{title:"MR Dashboard",desc:"Weekly responsibilities, shift coordination, team directory, and member updates.",items:[
-   ["My Quota","☑","My Weekly Quota","Track normal and alternative quota progress."],
-   ["Shift Center","🗓","Shift Center","Claim shifts, host shifts, and claim available team roles."],
-   ["Management Team","👥","Management Directory","View fellow management members and Roblox avatars."],
-   ["Announcements","📢","Announcements","Read Random Supermarket management updates."],
-   ["Reports","📊","My Reports & History","Review your management records and submissions."]
-  ]}
- };
- let currentSet="mr";
- function showTools(which){
-  currentSet=which;const set=toolSets[which];window.currentPage=which==="presidential"?"Presidential Dashboard":which==="hr"?"HR Dashboard":"MR Dashboard";
-  document.getElementById("heroTitle").textContent=set.title+" · Workspace";
-  document.getElementById("heroDesc").textContent=set.desc;
-  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===window.currentPage));
-  const main=[["presidential","👑","Presidential Dashboard"],["hr","🛡","HR Dashboard"],["mr","🧭","MR Dashboard"]];
-  const first='<div class="dashboard-line"><div class="dashboard-line-title"><b>01 · Main dashboards</b><span>Choose a workspace</span></div><div class="dashboard-picker dashboard-main-picker">'+main.map(x=>'<button class="dashboard-choice '+(x[0]===which?'selected':'')+'" onclick="window.rsChooseWorkspace(\\''+x[0]+'\\')"><div style="font-size:27px">'+x[1]+'</div><strong>'+x[2]+'</strong><span>Open '+x[2]+' features</span></button>').join("")+'</div></div>';
-  const second='<div class="dashboard-line"><div class="dashboard-line-title"><b>02 · Workspace features</b><span>'+set.items.length+' tools</span></div><div class="dashboard-picker dashboard-feature-picker">'+set.items.map(x=>'<button class="dashboard-choice" onclick="window.rsOpenTool(\\''+x[0]+'\\')"><div style="font-size:26px">'+x[1]+'</div><strong>'+x[2]+'</strong><span>'+x[3]+'</span></button>').join("")+'</div></div>';
-  document.getElementById("content").innerHTML=first+second;
- }
- window.rsChooseWorkspace=function(which){if(which==="presidential"&&!isPresident())return toast("Presidential access required.");if(which==="hr"&&!(isHr()||isPresident()))return toast("HR access required.");if(which==="mr"&&!(isHr()||isPresident()||(window.rsCurrentGroupAccess||{}).isManagement))return toast("MR access required.");showTools(which)};
- window.rsOpenTool=function(page){
-  if(page==="Presidential Dashboard"&&!isPresident()){toast("Presidential access required.");return}
-  if(page==="HR Dashboard"&&!(isHr()||isPresident())){toast("HR access required.");return}
-  if(page==="MR Dashboard"&&!(isHr()||isPresident()||(window.rsCurrentGroupAccess||{}).isManagement)){toast("MR access required.");return}
-  if(page==="MR Shift Oversight"){baseRender("HR Dashboard");const box=document.getElementById("rsHrShiftOversight");if(box)box.scrollIntoView({behavior:"smooth",block:"start"});return}
-  baseRender(page);
-  const content=document.getElementById("content");
-  if(content&&!content.querySelector(".rs-workspace-back"))content.insertAdjacentHTML("afterbegin",'<button class="btn secondary rs-workspace-back" style="margin:0 0 12px" onclick="window.rsBackToWorkspace()">← Back to dashboard features</button>');
- };
- window.rsBackToWorkspace=function(){showTools(currentSet)};
- window.rsChooseDashboard=function(page){
-  if(page==="Presidential Dashboard"){if(!isPresident())return toast("Presidential access required.");showTools("presidential");}
-  else if(page==="HR Dashboard"){if(!(isHr()||isPresident()))return toast("HR access required.");showTools("hr");}
-  else if(page==="MR Dashboard"){if(!(isHr()||isPresident()||(window.rsCurrentGroupAccess||{}).isManagement))return toast("MR access required.");showTools("mr");}
- };
- window.render=function(page="Dashboard"){
-  // Main HR and MR dashboard buttons open their actual dashboards directly.
-  // The Presidential workspace cards still open the optional tool pickers.
-  if(page==="Presidential Dashboard"&&isPresident()){showTools("presidential");return}
-  if(page==="HR Dashboard"&&!(isHr()||isPresident())){toast("HR access required.");return}
-  if(page==="MR Dashboard"&&!(isHr()||isPresident()||(window.rsCurrentGroupAccess||{}).isManagement)){toast("MR access required.");return}
-  const result=baseRender(page);
-  // The legacy renderer resets the header to its demo placeholder on every page.
-  // Re-apply the verified Roblox identity after every render so it cannot be overwritten.
-  if(window.rsVerifiedProfile&&typeof window.rsSetRobloxProfile==="function"){
-   window.rsSetRobloxProfile(window.rsVerifiedProfile);
-  }else{
-   const user=document.getElementById("userLabel");
-   const rank=document.getElementById("rankLabel");
-   if(user&&window.rsVerifiedName)user.textContent=window.rsVerifiedName;
-   if(rank&&window.rsVerifiedRole)rank.textContent="👑 "+window.rsVerifiedRole;
-  }
-  return result;
- };
- // Receive the authenticated Roblox avatar URL and keep the profile display synchronized.
- window.rsSetRobloxProfile=function(profile){
-  window.rsVerifiedProfile=profile||{};
-  // Roblox OAuth also supplies profile.avatar as the user's picture URL.
-  window.rsRobloxAvatarUrl=profile?.avatarHeadshotUrl||profile?.avatar||profile?.picture||"";
-  window.rsVerifiedName=profile?.username||profile?.displayName||profile?.name||window.rsVerifiedName||"Roblox User";
-  window.rsVerifiedRole=window.rsCurrentGroupAccess?.roleName||window.rsVerifiedRole||"";
-  const smallAvatar=document.getElementById("profileAvatar");
-  if(smallAvatar&&window.rsRobloxAvatarUrl)smallAvatar.innerHTML='<img src="'+window.rsRobloxAvatarUrl+'" alt="Circular Roblox profile avatar" onerror="this.parentElement.innerHTML=\'<span>👤</span>\'">';
-  const userLabel=document.getElementById("userLabel");if(userLabel)userLabel.textContent=window.rsVerifiedName;
-  const rankLabel=document.getElementById("rankLabel");if(rankLabel)rankLabel.textContent="👑 "+(window.rsVerifiedRole||"Random Supermarket Member");
-  const avatar=document.querySelector(".rs-avatar");
-  if(avatar)avatar.innerHTML=window.rsRobloxAvatarUrl?'<img src="'+window.rsRobloxAvatarUrl+'" alt="Roblox profile avatar" onerror="this.style.display=\\'none\\';this.nextElementSibling.style.display=\\'grid\\'"><span class="rs-avatar-fallback" style="display:none">👤</span>':'<span class="rs-avatar-fallback" style="display:grid">👤</span>';
-  const name=document.querySelector(".rs-profile h2");if(name)name.textContent=window.rsVerifiedName;
- };
- window.rsApplyDashboardVisibility();
- window.rsRefreshRobloxHeader=async function(){
-  try{
-   const response=await fetch("/api/auth/roblox/me",{credentials:"same-origin",cache:"no-store"});
-   const data=await response.json().catch(()=>({}));
-   // The API can return HTTP 502 for a group-check problem while still
-   // returning the authenticated Roblox profile. Keep the profile in that case.
-   if(!data.authenticated||!data.profile){
-    const user=document.getElementById("userLabel");
-    const rank=document.getElementById("rankLabel");
-    if(user&&!window.rsVerifiedName)user.textContent="Not signed in";
-    if(rank&&!window.rsVerifiedRole)rank.textContent="Roblox account not connected";
-    return false;
-   }
-   window.rsCurrentGroupAccess=data.group||{};
-   window.rsSetRobloxProfile(data.profile);
-   window.rsApplyDashboardVisibility(data.group||{});
-   if(!response.ok)console.warn("Roblox profile loaded, but group verification returned:",response.status,data.error||"Unknown error");
-   return true;
-  }catch(error){
-   console.warn("Could not load Roblox profile header:",error);
-   const user=document.getElementById("userLabel");
-   if(user&&!window.rsVerifiedName)user.textContent="Profile unavailable";
-   return false;
-  }
- };
- window.rsRefreshRobloxHeader();
-})();
-</script>
-<style>
-.rs-logo-mark{position:relative;width:64px;height:64px;margin:0 auto 8px;border:2px solid #35dfff;border-radius:18px;background:linear-gradient(145deg,#0c8bff,#062b73);box-shadow:0 0 22px #00aaff88;display:grid;place-items:center;transform:rotate(-4deg)}
-.rs-logo-mark span{font-size:25px;font-weight:1000;letter-spacing:-2px;color:#fff;text-shadow:0 2px 8px #001b50}.rs-logo-mark small{position:absolute;right:4px;top:0;color:#ffe36b;font-size:15px}
-.dashboard-line{margin:14px 0 20px}.dashboard-line-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;color:#eaf6ff}.dashboard-line-title span{font-size:12px;color:#a9c7f2}
-.dashboard-main-picker{grid-template-columns:repeat(3,minmax(0,1fr))}.dashboard-feature-picker{grid-template-columns:repeat(3,minmax(0,1fr))}.dashboard-choice.selected{border-color:#39e4ff;box-shadow:0 0 20px #00bfff66,inset 0 0 20px #00aaff22}
-.rs-shared-team{margin-top:16px}.rs-shared-team .rs-team-grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}.rs-shared-team .rs-team-person img{width:68px;height:68px}
-.hr-shift-role{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.hr-shift-role button{min-height:38px}.hr-shift-card{padding:13px;border:1px solid #1b579c;border-radius:13px;background:#061b49;margin:9px 0}.hr-shift-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.onboard-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.onboard-stage{padding:14px;border:1px solid #1b75cb;border-radius:13px;background:linear-gradient(145deg,#0a3478,#06183f)}.onboard-stage b{display:block;margin-bottom:5px}.onboard-stage small{color:#b9d2f8}
-@media(max-width:700px){.dashboard-main-picker{grid-template-columns:1fr}.dashboard-feature-picker{grid-template-columns:repeat(2,minmax(0,1fr))}.onboard-board{grid-template-columns:1fr}.dashboard-line-title{align-items:flex-start;flex-direction:column}}
-</style>
-<script>
 (function(){
  const esc=s=>String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
  let teamCache=null,teamLoading=null;
@@ -1270,14 +1126,80 @@ button,a,input,select{max-width:100%}
  async function loadHrShifts(){
   const box=document.getElementById("rsHrShiftOversight");if(!box)return;box.innerHTML='<div class="empty">Loading MR shift claims…</div>';
   try{const response=await fetch("/api/roblox/executive-operations",{credentials:"same-origin",cache:"no-store"}),data=await response.json();if(!response.ok)throw new Error(data.error||"Could not load shift records.");const shifts=data.shifts||[];
-   box.innerHTML=shifts.length?shifts.map(s=>'<article class="hr-shift-card"><div class="hr-shift-head"><b>'+esc(s.shift_type)+' · '+esc(s.host_name||"MR member")+'</b><span class="pill">'+esc(s.status||"Hosted")+'</span></div><small class="muted">'+esc(s.shift_date)+' · '+esc(s.time_slot)+' · '+esc(s.host_role||"")+'</small><div class="shift-meta"><span>Host: <b>'+esc(s.host_name||"—")+'</b></span><span>Co-host: <b>'+esc(s.co_host||"Unclaimed")+'</b></span><span>Overseer: <b>'+esc(s.overseer||"Unclaimed")+'</b></span></div><div class="hr-shift-role">'+(!s.co_host?'<button class="btn small" onclick="window.rsClaimShiftRole('+Number(s.id)+',\\'co_host\\')">Claim Co-host</button>':'<span class="pill">Co-host assigned</span>')+(!s.overseer?'<button class="btn secondary small" onclick="window.rsClaimShiftRole('+Number(s.id)+',\\'overseer\\')">Claim Overseer</button>':'<span class="pill">Overseer assigned</span>')+'</div></article>').join(""):'<div class="empty">No MR hosted shifts have been submitted yet.</div>';
+   box.innerHTML=shifts.length?shifts.map(s=>'<article class="hr-shift-card"><div class="hr-shift-head"><b>'+esc(s.shift_type)+' · '+esc(s.host_name||"MR member")+'</b><span class="pill">'+esc(s.status||"Hosted")+'</span></div><small class="muted">'+esc(s.shift_date)+' · '+esc(s.time_slot)+' · '+esc(s.host_role||"")+'</small><div class="shift-meta"><span>Host: <b>'+esc(s.host_name||"—")+'</b></span><span>Co-host: <b>'+esc(s.co_host||"Unclaimed")+'</b></span><span>Overseer: <b>'+esc(s.overseer||"Unclaimed")+'</b></span></div><div class="hr-shift-role">'+(!s.co_host?'<button class="btn small" data-claim-shift="'+Number(s.id)+'" data-claim-role="co_host">Claim Co-host</button>':'<span class="pill">Co-host assigned</span>')+(!s.overseer?'<button class="btn secondary small" data-claim-shift="'+Number(s.id)+'" data-claim-role="overseer">Claim Overseer</button>':'<span class="pill">Overseer assigned</span>')+'</div></article>').join(""):'<div class="empty">No MR hosted shifts have been submitted yet.</div>';
   }catch(e){box.innerHTML='<div class="empty">'+esc(e.message)+'</div>'}
  }
+ document.addEventListener("click",event=>{const b=event.target.closest("[data-claim-shift]");if(b)window.rsClaimShiftRole(Number(b.dataset.claimShift),b.dataset.claimRole)});
  window.rsClaimShiftRole=async function(shiftId,role){try{const r=await fetch("/api/roblox/executive-operations",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"shift_role_claim",shiftId,role})}),d=await r.json();if(!r.ok)throw new Error(d.error||"Role claim failed.");toast(role==="co_host"?"You claimed the co-host role.":"You claimed the overseer role.");loadHrShifts()}catch(e){toast(e.message)}};
  function addStaffingOnboarding(){const content=document.getElementById("content");if(!content||document.getElementById("rsStaffOnboarding"))return;content.insertAdjacentHTML("beforeend",'<section class="hr-panel" id="rsStaffOnboarding"><div class="hr-panel-head"><h3>🧭 Staffing & Operations Onboarding</h3><span class="pill">Department workflow</span></div><p class="muted">A structured path for welcoming, verifying, training, and activating new team members.</p><div class="onboard-board"><article class="onboard-stage"><b>01 · Intake & Verification</b><small>Confirm Roblox identity, group membership, rank, department, and required details.</small></article><article class="onboard-stage"><b>02 · Orientation & Training</b><small>Assign a mentor, share the correct handbook, explain expectations, and record training completion.</small></article><article class="onboard-stage"><b>03 · Activation & Follow-up</b><small>Confirm access, set the first quota or shift goal, check readiness, and schedule a follow-up review.</small></article></div><div class="hr-info" style="margin-top:12px">Recommended onboarding record: member · verified rank · assigned mentor · training status · access status · start date · next review date.</div></section>')}
  const prev=window.render;window.render=function(page="Dashboard"){const result=prev(page);if(["Dashboard","Presidential Dashboard","HR Dashboard","MR Dashboard"].includes(page))addTeamPicture();if(page==="HR Dashboard"){if(!document.getElementById("rsHrShiftOversight")){const anchor=document.querySelector(".hr-workspace");if(anchor)anchor.insertAdjacentHTML("beforeend",'<section class="hr-panel"><div class="hr-panel-head"><h3>🗓 MR Shift Claim Oversight</h3><span class="pill">Live shared records</span></div><p class="muted">Review every MR hosted shift. Verified management members can claim an open co-host or overseer role; each role can only be claimed once.</p><div id="rsHrShiftOversight"><div class="empty">Loading…</div></div></section>')}loadHrShifts()}if(page==="Staffing")addStaffingOnboarding();return result};
  const open=window.rsOpenTool;if(typeof open==="function")window.rsOpenTool=function(page){const r=open(page);if(["Dashboard","Presidential Dashboard","HR Dashboard","MR Dashboard"].includes(page))addTeamPicture();if(page==="Staffing")addStaffingOnboarding();if(page==="MR Shift Oversight"){window.rsOpenTool("HR Dashboard");setTimeout(loadHrShifts,0)}return r};
  const back=window.rsBackToWorkspace;if(typeof back==="function")window.rsBackToWorkspace=function(){const r=back();addTeamPicture();return r};
+})();
+</script>
+<style>
+.rs-logo-mark{position:relative;width:64px;height:64px;margin:0 auto 8px;border:2px solid #35dfff;border-radius:18px;background:linear-gradient(145deg,#0c8bff,#062b73);box-shadow:0 0 22px #00aaff88;display:grid;place-items:center;transform:rotate(-4deg)}
+.rs-logo-mark span{font-size:25px;font-weight:1000;letter-spacing:-2px;color:#fff;text-shadow:0 2px 8px #001b50}.rs-logo-mark small{position:absolute;right:4px;top:0;color:#ffe36b;font-size:15px}
+.dashboard-line{margin:14px 0 20px}.dashboard-line-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;color:#eaf6ff}.dashboard-line-title span{font-size:12px;color:#a9c7f2}
+.dashboard-main-picker{grid-template-columns:repeat(3,minmax(0,1fr))}.dashboard-feature-picker{grid-template-columns:repeat(3,minmax(0,1fr))}.dashboard-choice.selected{border-color:#39e4ff;box-shadow:0 0 20px #00bfff66,inset 0 0 20px #00aaff22}
+.rs-shared-team{margin-top:16px}.rs-shared-team .rs-team-grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}.rs-shared-team .rs-team-person img{width:68px;height:68px}
+.hr-shift-role{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.hr-shift-role button{min-height:38px}.hr-shift-card{padding:13px;border:1px solid #1b579c;border-radius:13px;background:#061b49;margin:9px 0}.hr-shift-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.onboard-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.onboard-stage{padding:14px;border:1px solid #1b75cb;border-radius:13px;background:linear-gradient(145deg,#0a3478,#06183f)}.onboard-stage b{display:block;margin-bottom:5px}.onboard-stage small{color:#b9d2f8}
+@media(max-width:700px){.dashboard-main-picker{grid-template-columns:1fr}.dashboard-feature-picker{grid-template-columns:repeat(2,minmax(0,1fr))}.onboard-board{grid-template-columns:1fr}.dashboard-line-title{align-items:flex-start;flex-direction:column}}
+</style>
+<script>
+/* Shared MR shift board: members claim roles against verified hosted/claimed records. */
+(function(){
+ const esc=s=>String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+ async function loadBoard(id){
+  const box=document.getElementById(id);if(!box)return;
+  box.innerHTML='<div class="empty">Loading shared MR shift records…</div>';
+  try{
+   const r=await fetch("/api/roblox/executive-operations",{credentials:"same-origin",cache:"no-store"}),d=await r.json();
+   if(!r.ok)throw new Error(d.error||"Could not load shared shift records.");
+   const rows=d.shifts||[];
+   box.innerHTML=rows.length?rows.map(s=>'<article class="hr-shift-card"><div class="hr-shift-head"><b>'+esc(s.shift_type)+' · '+esc(s.host_name||"MR member")+'</b><span class="pill '+(s.status==="Claimed"?"yellow":"")+'">'+esc(s.status||"Hosted")+'</span></div><small class="muted">'+esc(s.shift_date)+' · '+esc(s.time_slot)+' · '+esc(s.host_role||"")+'</small><div class="shift-meta"><span>Host: <b>'+esc(s.host_name||"—")+'</b></span><span>Co-host: <b>'+esc(s.co_host||"Unclaimed")+'</b></span><span>Overseer: <b>'+esc(s.overseer||"Unclaimed")+'</b></span></div><div class="hr-shift-role">'+(!s.co_host?'<button class="btn small" data-claim-shift="'+Number(s.id)+'" data-claim-role="co_host">Claim Co-host</button>':'<span class="pill">Co-host assigned</span>')+(!s.overseer?'<button class="btn secondary small" data-claim-shift="'+Number(s.id)+'" data-claim-role="overseer">Claim Overseer</button>':'<span class="pill">Overseer assigned</span>')+'</div></article>').join(""):'<div class="empty">No MR shift records yet.</div>';
+  }catch(e){box.innerHTML='<div class="empty">'+esc(e.message)+'</div>'}
+ }
+ window.rsRefreshShiftBoards=function(){loadBoard("rsMrShiftBoard");loadBoard("rsHrShiftOversight")};
+ const previous=window.render;
+ window.render=function(page="Dashboard"){
+  const result=previous(page);
+  if(page==="MR Dashboard"&&!document.getElementById("rsMrShiftBoard")){
+   const target=document.getElementById("content");
+   if(target)target.insertAdjacentHTML("beforeend",'<section class="hr-panel" style="margin-top:14px"><div class="hr-panel-head"><h3>🤝 Shared MR Shift Board</h3><span class="pill">Management claims</span></div><p class="muted">Verified MR, HR, and Presidential members can claim an available co-host or overseer role. A role can only be claimed once.</p><div id="rsMrShiftBoard"><div class="empty">Loading…</div></div></section>');
+  }
+  if(page==="MR Dashboard")loadBoard("rsMrShiftBoard");
+  if(page==="Staffing"&&!document.getElementById("rsStaffOnboarding")){
+   const target=document.getElementById("content");
+   if(target)target.insertAdjacentHTML("beforeend",'<section class="hr-panel" id="rsStaffOnboarding"><div class="hr-panel-head"><h3>🧭 Staffing & Operations Onboarding</h3><span class="pill">Department workflow</span></div><p class="muted">A structured workflow for new team members from intake to active service.</p><div class="onboard-board"><article class="onboard-stage"><b>01 · Intake & Verification</b><small>Verify Roblox identity, group membership, current rank, department placement, and required information.</small></article><article class="onboard-stage"><b>02 · Orientation & Training</b><small>Assign a mentor, provide the correct handbook, explain expectations, and record training completion.</small></article><article class="onboard-stage"><b>03 · Activation & Follow-up</b><small>Confirm access, set the first quota or shift goal, check readiness, and schedule a progress review.</small></article></div><div class="hr-info" style="margin-top:12px">Onboarding record fields: member · verified rank · mentor · training status · access status · start date · next review date.</div></section>');
+  }
+  return result;
+ };
+ const oldOpen=window.rsOpenTool;
+ if(typeof oldOpen==="function")window.rsOpenTool=function(page){const result=oldOpen(page);if(page==="Staffing"&&!document.getElementById("rsStaffOnboarding")){const target=document.getElementById("content");if(target)target.insertAdjacentHTML("beforeend",'<section class="hr-panel" id="rsStaffOnboarding"><div class="hr-panel-head"><h3>🧭 Staffing & Operations Onboarding</h3><span class="pill">Department workflow</span></div><p class="muted">Intake and verification → orientation and training → activation and follow-up. Record the member, verified rank, mentor, training status, access status, start date, and next review date.</p><div class="onboard-board"><article class="onboard-stage"><b>01 · Intake & Verification</b><small>Confirm Roblox identity, group membership, rank, and department placement.</small></article><article class="onboard-stage"><b>02 · Orientation & Training</b><small>Assign a mentor, share the handbook, and record training completion.</small></article><article class="onboard-stage"><b>03 · Activation & Follow-up</b><small>Confirm access, set initial goals, and schedule a readiness review.</small></article></div></section>')}return result};
+ window.claimShift=async function(){
+  const date=document.getElementById("shiftDate")?.value;
+  const slot=document.getElementById("shiftSlot")?.value;
+  const type=document.getElementById("shiftType")?.value;
+  const today=new Date();const todayValue=[today.getFullYear(),String(today.getMonth()+1).padStart(2,"0"),String(today.getDate()).padStart(2,"0")].join("-");
+  if(date!==todayValue)return toast("You can only claim a shift for today.");
+  try{
+   const r=await fetch("/api/roblox/executive-operations",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"shift_claim",shiftType:type,shiftDate:date,timeSlot:slot})});
+   const d=await r.json();if(!r.ok)throw new Error(d.error||"Shift claim failed.");
+   toast("Your shift claim was saved for HR review.");render("Shift Center");
+  }catch(e){toast(e.message)}
+ };
+ window.submitHostedShift=async function(){
+  const date=document.getElementById("hostShiftDate")?.value,slot=document.getElementById("hostShiftSlot")?.value,type=document.getElementById("hostShiftType")?.value;
+  const today=new Date();const todayValue=[today.getFullYear(),String(today.getMonth()+1).padStart(2,"0"),String(today.getDate()).padStart(2,"0")].join("-");
+  if(date!==todayValue)return toast("Hosted shifts can only be submitted for today.");
+  try{
+   const r=await fetch("/api/roblox/executive-operations",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"shift_log",shiftType:type,shiftDate:date,timeSlot:slot,details:"Hosted shift submitted for HR oversight."})});
+   const d=await r.json();if(!r.ok)throw new Error(d.error||"Hosted shift could not be saved.");
+   toast("Hosted shift saved. Management members can now claim co-host and overseer.");render("Shift Center");
+  }catch(e){toast(e.message)}
+ };
 })();
 </script>
 <script>

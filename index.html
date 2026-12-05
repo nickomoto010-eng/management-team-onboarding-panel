@@ -29,7 +29,19 @@
 </nav><div class="side-note"><b>Stronger Team.<br>A Better Store.</b><p class="muted">Build. Lead. Grow.</p></div></aside>
 <main><div class="top"><div class="welcome">📣 Welcome to the Random Supermarket Management Panel!</div><div class="profile"><b id="userLabel">UsernameHere</b><br><span id="rankLabel">👑 Store Manager</span></div></div>
 <section class="hero"><h2 id="heroTitle">Dashboard</h2><p id="heroDesc">Your management overview — build, lead, and grow.</p></section>
-<div id="content"></div><div class="footer">🛒 Random Supermarket • Management Team Onboarding Panel • v1.0</div></main></div><div class="toast" id="toast"></div>
+<div id="content"></div><div class="footer">🛒 Random Supermarket • Management Team Onboarding Panel • v1.0</div></main></div><div class="toast" id="toast"></div><script>
+/* Shared Roblox session lookup: coalesce the dashboard's repeated checks into one request. */
+window.rsGetSessionResponse=window.rsGetSessionResponse||(()=>{
+ let pending=null,until=0;
+ return ()=>{
+  if(pending&&Date.now()<until)return pending.then(data=>({ok:true,json:async()=>data}));
+  until=Date.now()+8000;
+  pending=window.rsGetSessionResponse().then(r=>r.json()).catch(()=>({authenticated:false}));
+  return pending.then(data=>({ok:true,json:async()=>data}));
+ };
+})();
+</script>
+
 <script>
 const quotaRules={
 "Store Assistant":{normal:[["In-game time","30 minutes","minutes",30],["Chat messages","25 messages","messages",25]],alt:[["Additional chat messages","30 additional messages","messages",30]]},
@@ -103,7 +115,7 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
   }
   async function loadSession(){
     try{
-      const response=await fetch("/api/auth/roblox/me",{credentials:"same-origin",cache:"no-store"});
+      const response=await window.rsGetSessionResponse();
       const data=await response.json();
       if(data.authenticated){robloxUser=data.profile;groupAccess=data.group||{};if(data.group?.roleName)state.rank=data.group.roleName;persist();document.getElementById("userLabel").textContent=data.profile.name||data.profile.username||"Roblox User";document.getElementById("rankLabel").textContent="🏷 "+(data.group?.roleName||"Group role pending")}
       else {robloxUser=null;groupAccess=null}
@@ -112,6 +124,16 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
     if(new URLSearchParams(location.search).get("roblox")==="connected"){history.replaceState({},document.title,location.pathname);toast("Roblox account connected.");}
   }
   document.getElementById("robloxLogin").addEventListener("click",async()=>{
+    const existingResponse=await window.rsGetSessionResponse();
+    const existingSession=await existingResponse.json();
+    if(existingSession.authenticated){
+      robloxUser=existingSession.profile;groupAccess=existingSession.group||{};
+      document.getElementById("robloxAuthBar")?.remove();
+      toast("You're already signed in with Roblox.");
+      updateAuthBar();
+      return;
+    }
+
     const button=document.getElementById("robloxLogin");button.disabled=true;button.textContent="Connecting…";
     try{
       const cfgRes=await fetch("/api/auth/roblox/config",{cache:"no-store"});
@@ -159,7 +181,7 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
   }
   window.render=function(p="Dashboard"){if(!enforce(p))return;baseRender(p)};
   window.go=function(p){if(!enforce(p))return;baseGo(p)};
-  fetch("/api/auth/roblox/me",{credentials:"same-origin",cache:"no-store"})
+  window.rsGetSessionResponse()
     .then(r=>r.ok?r.json():null).then(data=>{
       verifiedStaff=!!(data&&data.authenticated&&data.group&&data.group.verified===true&&data.group.isStaff===true);
       roleName=data?.group?.roleName||"";
@@ -376,7 +398,7 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
  };
  async function check(){
   try{
-   const r=await fetch("/api/auth/roblox/me",{credentials:"same-origin",cache:"no-store"});
+   const r=await window.rsGetSessionResponse();
    const d=await r.json();
    const g=d.group||{};
    access={verified:!!(d.authenticated&&g.verified),management:!!(d.authenticated&&g.verified&&g.isManagement===true),hr:!!(d.authenticated&&g.verified&&g.isHrOrAbove===true)};
@@ -473,6 +495,81 @@ main>.hero{display:none!important}
  document.addEventListener("DOMContentLoaded",renderClock);
  renderClock();
  setInterval(renderClock,30000);
+})();
+</script>
+
+
+<style>
+/* Final mobile usability pass */
+html,body{width:100%;max-width:100%;overflow-x:hidden}
+.app{min-height:100dvh}
+main,#content,.rs-v2,.rs-v2-main,.rs-v2-side{min-width:0}
+button,a,input,select{max-width:100%}
+@media(max-width:700px){
+ .app{display:flex;flex-direction:column}
+ .side{position:sticky;top:0;width:100%;height:auto;max-height:none;overflow:visible;padding:7px 8px;z-index:30}
+ .brand,.side-note{display:none!important}
+ #nav{display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;gap:6px;padding:2px 0 5px;scrollbar-width:thin}
+ #nav button{flex:0 0 auto;white-space:nowrap;font-size:12px;padding:9px 12px;min-height:40px}
+ main{width:100%;padding:10px 9px 22px}
+ main>.top{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:10px 12px;border-radius:14px}
+ main>.top .welcome{font-size:12px;line-height:1.4}
+ main>.top .profile{font-size:12px}
+ .rs-v2{display:flex;flex-direction:column;gap:10px}
+ .rs-v2-main,.rs-v2-side{width:100%;min-width:0}
+ .rs-v2-hero{grid-template-columns:64px minmax(0,1fr);gap:10px;padding:12px;border-radius:16px}
+ .rs-v2-avatar{width:60px;height:60px;font-size:28px}
+ .rs-v2-welcome h2{font-size:clamp(18px,5vw,24px);overflow-wrap:anywhere}
+ .rs-v2-welcome p{font-size:11px}
+ .rs-v2-clock{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px}
+ .rs-v2-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .rs-v2-stat{padding:10px;gap:7px;border-radius:13px}
+ .rs-v2-stat .symbol{font-size:22px}
+ .rs-v2-stat b{font-size:18px}
+ .rs-v2-lower{display:grid;grid-template-columns:1fr;gap:0}
+ .rs-v2-lower .rs-v2-panel:last-child{grid-column:auto}
+ .rs-v2-side{display:grid;grid-template-columns:1fr;gap:0}
+ .rs-v2-panel{padding:12px;margin-bottom:10px;border-radius:15px}
+ .rs-v2-panel-head h3{font-size:15px}
+ .rs-v2-team{padding-bottom:8px}
+ .rs-v2-person{flex-basis:94px}
+ .rs-v2-books{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rs-v2-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .dept-grid{grid-template-columns:1fr}
+ .dept-subnav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .dept-subnav button{min-width:0}
+ .shift-wrap{grid-template-columns:1fr}
+ .shift-form{grid-template-columns:1fr}
+ .shift-form .wide{grid-column:auto}
+ .shift-actions .btn{width:100%}
+ .cols,.rs-grid,.rs-sidecol{grid-template-columns:1fr}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .row{min-width:0;overflow-wrap:anywhere}
+}
+@media(max-width:380px){
+ main{padding:8px 7px 18px}
+ .rs-v2-stats{grid-template-columns:1fr 1fr}
+ .rs-v2-stat{padding:8px}
+ .rs-v2-stat b{font-size:16px}
+ .rs-v2-quota{align-items:flex-start;flex-direction:column}
+}
+</style>
+<script>
+/* Keep an existing Roblox session in place; never prompt an authenticated user to sign in again. */
+(async function(){
+ try{
+  const response=await window.rsGetSessionResponse();
+  const data=await response.json();
+  if(data&&data.authenticated){
+   document.getElementById("robloxAuthBar")?.remove();
+   const login=document.getElementById("robloxLogin");
+   if(login)login.closest(".card")?.remove();
+   if(data.profile){
+    const label=document.getElementById("userLabel");
+    if(label)label.textContent=data.profile.displayName||data.profile.name||data.profile.username||"Roblox User";
+   }
+  }
+ }catch(e){}
 })();
 </script>
 

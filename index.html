@@ -1091,4 +1091,53 @@ button,a,input,select{max-width:100%}
 })();
 </script>
 
+
+<style>
+/* Three-dashboard navigation and HR workspace selector */
+.dashboard-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.dashboard-choice{padding:22px;border:1px solid #2189e8;border-radius:16px;background:linear-gradient(145deg,#0b347d,#06183f);text-align:left;min-height:150px;cursor:pointer;color:#f5f9ff;transition:transform .18s,border-color .18s,box-shadow .18s}
+.dashboard-choice:hover{transform:translateY(-2px);border-color:#32ddff;box-shadow:0 0 18px #008cff44}
+.dashboard-choice strong{display:block;font-size:19px;margin:8px 0 4px}.dashboard-choice span{color:#b9d2f8;font-size:13px}
+@media(max-width:600px){.dashboard-picker{grid-template-columns:1fr}.dashboard-choice{min-height:110px;padding:16px}}
+</style>
+<script>
+/* Keep the navigation to exactly three dashboards. HR members can choose their HR
+   workspace or (when President+) the Presidential Team workspace from the HR entry. */
+(function(){
+ const nav=document.getElementById("nav");
+ if(!nav)return;
+ const hrButton=nav.querySelector('[data-page="HR Dashboard"]');
+ const mrButton=nav.querySelector('[data-page="MR Dashboard"]');
+ const presidentialButton=document.createElement("button");
+ presidentialButton.dataset.page="Presidential Dashboard";
+ presidentialButton.textContent="👑 Presidential Dashboard";
+ const keep=[presidentialButton,hrButton,mrButton].filter(Boolean);
+ nav.replaceChildren(...keep);
+ const dashboardRender=window.render;
+ window.rsOpenHrWorkspace=function(){dashboardRender("HR Dashboard")};
+ window.rsOpenPresidentialFromHr=function(){dashboardRender("Presidential Dashboard")};
+ window.render=function(page="Dashboard"){
+   if(page==="HR Dashboard"){
+     const access=window.rsCurrentGroupAccess||null;
+     const role=(document.getElementById("rankLabel")?.textContent||"").toLowerCase();
+     const isPresident=!!(access&&(access.isPresidentOrAbove===true||String(access.roleName||"").trim().toLowerCase()==="president"))||role.includes("president")||role.includes("chairperson")||role.includes("vice president");
+     const canHr=!!(access&&access.isHrOrAbove===true)||isPresident;
+     if(!canHr){return dashboardRender("Dashboard")}
+     document.getElementById("heroTitle").textContent="HR Dashboard";
+     document.getElementById("heroDesc").textContent="Choose the workspace you want to open.";
+     document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page==="HR Dashboard"));
+     document.getElementById("content").innerHTML=
+       '<div class="hero" style="margin-top:14px"><h2>🛡 HR & Presidential Workspaces</h2><p>Select the team workspace. The Presidential Team option is available only to verified President-level members.</p></div>'+
+       '<div class="dashboard-picker">'+
+       '<button class="dashboard-choice" onclick="rsOpenHrWorkspace()"><div style="font-size:30px">🛡</div><strong>HR Dashboard</strong><span>Staffing operations, recruitment applications, quota reviews, and HR records.</span></button>'+
+       (isPresident?'<button class="dashboard-choice" onclick="rsOpenPresidentialFromHr()"><div style="font-size:30px">👑</div><strong>Presidential Team</strong><span>Executive command center, organization logs, MR requests, shifts, and oversight.</span></button>':'')+
+       '</div>';
+     return;
+   }
+   return dashboardRender(page);
+ };
+ // Keep the President-only dashboard as its own main entry.
+ nav.insertBefore(presidentialButton,nav.firstChild);
+})();
+</script>
 </body></html>

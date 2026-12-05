@@ -16,7 +16,7 @@ module.exports=async function(req,res){
   const isMr=access.isMr===true;
   const isHr=access.isHr===true;
   const isManagementMember=isMr||isHr||access.isPresidential===true;
-  if(req.method==="GET"&&!isPresident&&!isMr&&!isHr)return send(res,403,{error:"This operations feed is available to verified MR, HR, and Presidential members."});
+  if(req.method==="GET"&&!isPresident&&!isMr&&!isHr&&access.isPresidential!==true)return send(res,403,{error:"This operations feed is available to verified MR, HR, and Presidential members."});
   const base=required("SUPABASE_URL").replace(/\/+$/,"");
   const key=required("SUPABASE_SERVICE_ROLE_KEY");
   const headers={apikey:key,Authorization:"Bearer "+key,Accept:"application/json","Content-Type":"application/json"};

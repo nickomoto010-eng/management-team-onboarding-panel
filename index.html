@@ -217,6 +217,7 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
    const rankLabel=document.getElementById("rankLabel");
    if(rankLabel)rankLabel.textContent="🏷 "+roleName;
    nav.querySelectorAll("button[data-page]").forEach(b=>b.classList.remove("hidden"));
+   if(typeof window.rsApplyDashboardVisibility==="function")window.rsApplyDashboardVisibility(data.group||{});
    verificationFinished=true;
    baseRender("Dashboard");
   }catch(e){
@@ -1119,6 +1120,16 @@ button,a,input,select{max-width:100%}
  let presidentialButton=nav.querySelector('[data-page="Presidential Dashboard"]');
  if(!presidentialButton){presidentialButton=document.createElement("button");presidentialButton.dataset.page="Presidential Dashboard";presidentialButton.textContent="👑 Presidential Dashboard";}
  if(hrButton&&mrButton)nav.replaceChildren(presidentialButton,hrButton,mrButton);
+ window.rsApplyDashboardVisibility=function(access){
+  access=access||window.rsCurrentGroupAccess||{};
+  const president=access.verified===true&&(access.isPresidentOrAbove===true||String(access.roleName||"").trim().toLowerCase()==="president");
+  const hr=access.isHrOrAbove===true;
+  const mr=access.isManagement===true;
+  if(presidentialButton)presidentialButton.classList.toggle("hidden",!president);
+  if(hrButton)hrButton.classList.toggle("hidden",!(hr&&!president));
+  if(mrButton)mrButton.classList.toggle("hidden",!(mr&&!hr&&!president));
+ };
+ window.rsApplyDashboardVisibility();
  const baseRender=window.render;
  const isPresident=()=>{const a=window.rsCurrentGroupAccess||{};return a.verified===true&&(a.isPresidentOrAbove===true||String(a.roleName||"").trim().toLowerCase()==="president")};
  const isHr=()=>{const a=window.rsCurrentGroupAccess||{};return a.isHrOrAbove===true};

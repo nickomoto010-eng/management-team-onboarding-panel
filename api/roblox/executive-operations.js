@@ -104,7 +104,17 @@ module.exports=async function(req,res){
    if(!isMr)return send(res,403,{error:"Only verified MR members can submit hosted-shift logs."});
    const shiftType=clean(body.shiftType,80),shiftDate=clean(body.shiftDate,10),timeSlot=clean(body.timeSlot,80);
    if(!shiftType||!/^\d{4}-\d{2}-\d{2}$/.test(shiftDate)||!timeSlot)return send(res,400,{error:"Shift type, date, and time slot are required."});
-   const row={host_id:userId,host_name:userName,host_role:access.roleName,shift_type:shiftType,shift_date:shiftDate,time_slot:timeSlot,co_host:clean(body.coHost,64),overseer:clean(body.overseer,64),status:"Hosted",details:clean(body.details,500),created_at:new Date().toISOString()};
+   const previous=await request("management_shift_logs?select=id,created_at&host_id=eq."+encodeURIComponent(userId)+"&status=eq.Hosted&order=created_at.desc&limit=1");
+   const lastHosted=Array.isArray(previous)?previous[0]:null;
+   if(lastHosted?.created_at){
+    const elapsed=Date.now()-new Date(lastHosted.created_at).getTime();
+    const cooldown=90*60*1000;
+    if(Number.isFinite(elapsed)&&elapsed<cooldown){
+     const minutes=Math.ceil((cooldown-elapsed)/60000);
+     return send(res,429,{error:"You can host another shift in about "+minutes+" minute(s). A 90-minute gap is required between hosted shifts."});
+    }
+   }
+   const row={host_id:userId,host_name:userName,host_role:access.roleName,shift_type:shiftType,shift_date:shiftDate,time_slot:timeSlot,co_host:"",overseer:"",status:"Hosted",details:clean(body.details,500),created_at:new Date().toISOString()};
    const saved=await request("management_shift_logs",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(row)});
    const item=Array.isArray(saved)?saved[0]:saved;
    await writeLog("Shift hosted","MR",userName,"Recorded",shiftType+" · "+shiftDate+" · "+timeSlot+(row.co_host?" · Co-host: "+row.co_host:"")+(row.overseer?" · Overseer: "+row.overseer:""));

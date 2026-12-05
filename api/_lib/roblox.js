@@ -65,7 +65,7 @@ async function getGroupAccess(userId){
  const normalizedRole=roleName.toLowerCase();
  const presidentRole=findRole("President");
  const presidentRank=Number(presidentRole?.rank);
- const isPresidentOrAbove=!!presidentRole&&Number.isFinite(presidentRank)&&memberRank>=presidentRank;
+ const isPresidentOrAbove=normalizedRole==="president"||(!!presidentRole&&Number.isFinite(presidentRank)&&memberRank>=presidentRank);
  const isPresidential=normalizedRole==="vice president"||isPresidentOrAbove;
  const isMr=memberRank>=assistantRank&&memberRank<=directorRank;
  const isHr=normalizedRole==="staffing department";

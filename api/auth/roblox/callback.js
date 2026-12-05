@@ -1,44 +1,32 @@
-const {required,cookies,unsign,clearCookie,roblox,cookie,encrypt}=require("../../_lib/roblox");
+const {clearCookie}=require("../../_lib/roblox");
 module.exports=async function(req,res){
  if(req.method!=="GET")return res.status(405).send("Method not allowed");
  res.setHeader("Cache-Control","no-store");
- const fail=message=>{clearCookie(res,"mtp_oauth");return res.redirect(302,"/?roblox=error&reason="+encodeURIComponent(message));};
+ res.setHeader("Content-Type","text/html; charset=utf-8");
+ const page=`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connecting Roblox</title><style>body{font-family:system-ui;background:#0b1630;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px}.panel{max-width:440px;background:#14264a;border:1px solid #29436f;border-radius:18px;padding:28px;text-align:center}p{color:#c8d6ef}</style></head><body><main class="panel"><h2>Finishing Roblox sign-in…</h2><p id="status">Securely completing your connection. Please keep this page open.</p></main><script>
+(async()=>{
+ const fail=(message)=>{location.replace("/?roblox=error&reason="+encodeURIComponent(message));};
  try{
-  const queryError=String(req.query.error_description||req.query.error||"");
-  if(queryError)return fail(queryError);
-  const code=String(req.query.code||"");
-  const state=String(req.query.state||"");
-  const oauth=unsign(cookies(req).mtp_oauth);
-  if(!oauth||Number(oauth.expiresAt||0)<Date.now())return fail("Your Roblox sign-in expired. Please start again.");
-  if(!code||!state||state!==oauth.state)return fail("Roblox sign-in could not be verified. Please start again.");
-  const body=new URLSearchParams({
-   grant_type:"authorization_code",
-   client_id:oauth.clientId||required("ROBLOX_CLIENT_ID"),
-   code,
-   redirect_uri:oauth.redirectUri||required("ROBLOX_REDIRECT_URI"),
-   code_verifier:oauth.verifier
-  });
-  const tokens=await roblox("/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:body.toString()});
-  if(!tokens.access_token)throw new Error("Roblox did not return an access token.");
-  const profile=await roblox("/userinfo",{headers:{Authorization:"Bearer "+tokens.access_token}});
-  if(!profile.sub)throw new Error("Roblox did not return a verified user ID.");
-  const session={
-   profile:{
-    id:String(profile.sub),
-    username:profile.preferred_username||"",
-    displayName:profile.name||profile.nickname||"",
-    profileUrl:profile.profile||("https://www.roblox.com/users/"+profile.sub+"/profile"),
-    avatar:profile.picture||null
-   },
-   accessToken:tokens.access_token,
-   refreshToken:tokens.refresh_token||null,
-   expiresAt:Date.now()+Math.min(Number(tokens.expires_in||900),3600)*1000
-  };
-  cookie(res,"mtp_session",encrypt(session),60*60*24*7);
-  clearCookie(res,"mtp_oauth");
-  return res.redirect(302,"/?roblox=connected");
- }catch(e){
-  console.error("Roblox OAuth callback failed:",e);
-  return fail("Roblox sign-in failed: "+(e.message||"Please try again."));
- }
+  const params=new URLSearchParams(location.search);
+  const providerError=params.get("error_description")||params.get("error");
+  if(providerError)throw new Error(providerError);
+  const code=params.get("code"),state=params.get("state");
+  const savedState=sessionStorage.getItem("rs_roblox_oauth_state");
+  const verifier=sessionStorage.getItem("rs_roblox_oauth_verifier");
+  const clientId=sessionStorage.getItem("rs_roblox_oauth_client");
+  const redirectUri=sessionStorage.getItem("rs_roblox_oauth_redirect");
+  if(!code||!state||!savedState||state!==savedState||!verifier||!clientId||!redirectUri)throw new Error("Your Roblox sign-in session could not be matched. Please start sign-in again.");
+  const body=new URLSearchParams({grant_type:"authorization_code",client_id:clientId,code,redirect_uri:redirectUri,code_verifier:verifier});
+  const tokenResponse=await fetch("https://apis.roblox.com/oauth/v1/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:body.toString(),cache:"no-store"});
+  const tokens=await tokenResponse.json().catch(()=>({}));
+  if(!tokenResponse.ok||!tokens.access_token)throw new Error(tokens.error_description||tokens.message||"Roblox could not complete the authorization-code exchange.");
+  const completeResponse=await fetch("/api/auth/roblox/complete",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},cache:"no-store",body:JSON.stringify({state,accessToken:tokens.access_token,refreshToken:tokens.refresh_token||null,expiresIn:tokens.expires_in||900})});
+  const result=await completeResponse.json().catch(()=>({}));
+  if(!completeResponse.ok||!result.ok)throw new Error(result.error||"The Random Supermarket panel could not finish linking your Roblox account.");
+  sessionStorage.removeItem("rs_roblox_oauth_state");sessionStorage.removeItem("rs_roblox_oauth_verifier");sessionStorage.removeItem("rs_roblox_oauth_client");sessionStorage.removeItem("rs_roblox_oauth_redirect");
+  location.replace("/?roblox=connected");
+ }catch(error){fail(error&&error.message?error.message:"Roblox sign-in failed. Please try again.");}
+})();
+</script></body></html>`;
+ return res.status(200).send(page);
 };

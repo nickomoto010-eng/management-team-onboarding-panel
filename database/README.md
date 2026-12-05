@@ -26,6 +26,10 @@ Keep the service-role key server-side. Never add it to `index.html`, public envi
 
 Records are keyed by Roblox user ID and Monday week-start date. The API obtains the user ID and role from the signed Roblox session; it does not accept a client-supplied user ID.
 
+## Presidential audit history
+
+The same SQL file also creates `presidential_audit_logs`. Only the verified Presidential Team roles can read or create entries through `/api/roblox/presidential-logs`. Each entry records the verified actor, role, category, optional target, details, and timestamp.
+
 ## Current scope
 
-This table stores normal and alternative quota progress. The HR dashboard can calculate completion percentages from the configured quota rules. Alternative quota approval submissions and presidential audit events are separate workflows and are not stored by this table.
+Shared quota records store normal and alternative MR progress. The HR dashboard calculates completion percentages from the configured quota rules. The Presidential audit log stores executive oversight entries. Alternative quota approval submissions remain a separate workflow.

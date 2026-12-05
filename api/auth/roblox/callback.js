@@ -15,13 +15,17 @@ module.exports=async function(req,res){
   if(!code||!state||!oauth||state!==oauth.state||Number(oauth.expiresAt||0)<Date.now()){
    return fail("Your Roblox sign-in session expired or could not be matched. Please start sign-in again.");
   }
-  const tokenBody=new URLSearchParams({
+  const tokenFields={
    grant_type:"authorization_code",
    client_id:String(oauth.clientId),
    code,
    redirect_uri:String(oauth.redirectUri),
    code_verifier:String(oauth.verifier)
-  });
+  };
+  // Confidential Roblox OAuth apps require their client secret at token exchange;
+  // public PKCE apps must keep this field absent.
+  if(process.env.ROBLOX_CLIENT_SECRET)tokenFields.client_secret=process.env.ROBLOX_CLIENT_SECRET;
+  const tokenBody=new URLSearchParams(tokenFields);
   const tokenResponse=await fetch("https://apis.roblox.com/oauth/v1/token",{
    method:"POST",
    headers:{"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"},

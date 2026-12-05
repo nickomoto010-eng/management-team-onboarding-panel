@@ -42,7 +42,7 @@ async function getGroupAccess(userId){
  const memberships=Array.isArray(membershipData.data)?membershipData.data:[];
  const membership=memberships.find(item=>String(item.group?.id||"")===groupId);
  if(!membership){
-  return {id:groupId,name:"Random Supermarket",verified:false,isStaff:false,isManagement:false,isHrOrAbove:false,isMr:false,isHr:false,isPresidential:false,roleName:"Not a group member"};
+  return {id:groupId,name:"Random Supermarket",verified:false,isStaff:false,isManagement:false,isHrOrAbove:false,isMr:false,isHr:false,isPresidential:false,isPresidentOrAbove:false,roleName:"Not a group member"};
  }
  const memberRole=membership.role||{};
  const roleName=String(memberRole.name||"Unknown role").trim();
@@ -65,6 +65,9 @@ async function getGroupAccess(userId){
  const normalizedRole=roleName.toLowerCase();
  const presidentialRoles=new Set(["vice president","president","vice chairperson","store chairperson"]);
  const isPresidential=presidentialRoles.has(normalizedRole);
+ const presidentRole=findRole("President");
+ const presidentRank=Number(presidentRole?.rank);
+ const isPresidentOrAbove=!!presidentRole&&Number.isFinite(presidentRank)&&memberRank>=presidentRank;
  const isMr=memberRank>=assistantRank&&memberRank<=directorRank;
  const isHr=normalizedRole==="staffing department";
  return {
@@ -74,6 +77,7 @@ async function getGroupAccess(userId){
   isMr,
   isHr,
   isPresidential,
+  isPresidentOrAbove,
   isStaff:isMr||isHr||isPresidential,
   isManagement:isMr||isPresidential,
   isHrOrAbove:isHr||isPresidential,

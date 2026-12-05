@@ -111,7 +111,7 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
   function updateAuthBar(){
     const status=document.getElementById("robloxAuthStatus"),login=document.getElementById("robloxLogin"),logout=document.getElementById("robloxLogout");
     if(!status)return;
-    if(robloxUser){status.textContent=robloxUser.name+" (@"+(robloxUser.username||"unknown")+") · "+(groupAccess?.roleName||"Group role not verified");login.classList.add("hidden");logout.classList.remove("hidden")}
+    if(robloxUser){status.textContent=robloxUser.name+" (@"+(robloxUser.username||"unknown")+") · "+(groupAccess?.roleName||"Group role not verified");login.classList.add("hidden");logout.classList.remove("hidden");document.getElementById("robloxAuthBar")?.classList.add("hidden");}
     else {status.textContent="Not signed in. Sign in to verify your Roblox profile and group role.";login.classList.remove("hidden");logout.classList.add("hidden")}
     mrButton.classList.toggle("hidden",!(groupAccess&&groupAccess.isManagement===true));
     const hrButton=nav.querySelector('[data-page="HR Dashboard"]');
@@ -121,7 +121,7 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
     try{
       const response=await window.rsGetSessionResponse();
       const data=await response.json();
-      if(data.authenticated){robloxUser=data.profile;groupAccess=data.group||{};if(data.group?.roleName)state.rank=data.group.roleName;persist();document.getElementById("userLabel").textContent=data.profile.name||data.profile.username||"Roblox User";document.getElementById("rankLabel").textContent="🏷 "+(data.group?.roleName||"Group role pending")}
+      if(data.authenticated){robloxUser=data.profile;groupAccess=data.group||{};if(data.group?.roleName)state.rank=data.group.roleName;persist();document.getElementById("userLabel").textContent=data.profile.name||data.profile.username||"Roblox User";document.getElementById("rankLabel").textContent="🏷 "+(data.group?.roleName||"Group role pending");}
       else {robloxUser=null;groupAccess=null}
     }catch(e){robloxUser=null;groupAccess=null}
     updateAuthBar();
@@ -145,7 +145,8 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
       if(session.authenticated){
         robloxUser=session.profile;groupAccess=session.group||{};
         updateAuthBar();
-        toast("You're already signed in with Roblox.");
+        toast("Roblox account verified. Opening your dashboard…");
+        window.go("Dashboard");
         return;
       }
       const cfgResponse=await fetch("/api/auth/roblox/start",{method:"POST",credentials:"same-origin",cache:"no-store"});

@@ -175,7 +175,7 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
   const detail=verificationError
    ? '<p class="muted">Verification detail: '+String(verificationError).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))+'</p>'
    : '<p class="muted">Your Roblox session is being checked. You do not need to sign in again while it is valid.</p>';
-  document.getElementById("content").innerHTML='<div class="card"><h2>🔒 '+title+'</h2><p>Access requires a verified Random Supermarket member with Store Assistant rank or higher.</p>'+detail+(verificationFinished?'<button class="btn" onclick="window.rsRefreshAccess()">Retry verification</button>':'')+'</div>';
+  document.getElementById("content").innerHTML='<div class="card"><h2>🔒 '+title+'</h2><p>Access requires a verified MR, HR, or Presidential Team role in Random Supermarket.</p>'+detail+(verificationFinished?'<button class="btn" onclick="window.rsRefreshAccess()">Retry verification</button>':'')+'</div>';
   if(authBar)document.getElementById("content").prepend(authBar);
   document.getElementById("heroTitle").textContent="Access Verification";
   document.getElementById("heroDesc").textContent="Checking your Roblox group membership and rank.";
@@ -188,7 +188,7 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
    const data=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(data.detail||data.error||"Roblox session is not available. Please sign in once.");
    if(!data.authenticated)throw new Error("Your Roblox session has expired. Sign in once to reconnect.");
-   if(!data.group||data.group.verified!==true)throw new Error(data.detail||data.error||"Roblox group membership could not be verified. Check the Open Cloud API key and group:read permission.");
+   if(!data.group||data.group.verified!==true)throw new Error(data.detail||data.error||"Roblox could not verify your Random Supermarket group membership. Retry verification or check the Roblox group role settings.");
    if(data.group.isStaff!==true)throw new Error("Your verified group rank ("+(data.group.roleName||"Unknown")+") is below Store Assistant.");
    verifiedStaff=true; roleName=data.group.roleName||"";
    const profile=data.profile||{};

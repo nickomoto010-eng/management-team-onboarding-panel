@@ -23,9 +23,9 @@ async function openCloud(path){
  return data;
 }
 async function getGroupAccess(userId){
- const groupId=String(process.env.ROBLOX_GROUP_ID||GROUP_ID);
+ const groupId=GROUP_ID; // Always verify against the confirmed Random Supermarket group.
  const rawUserId=String(userId??"").trim();
- if(!/^\d+$/.test(rawUserId))throw new Error("The signed-in Roblox account returned an invalid numeric user ID. Please sign out and reconnect Roblox.");
+ if(!/^\\d+$/.test(rawUserId))throw new Error("The signed-in Roblox account returned an invalid numeric user ID. Please sign out and reconnect Roblox.");
  const userIdString=encodeURIComponent(rawUserId);
  const requestJson=async(url,label)=>{
   let lastError;
@@ -37,75 +37,73 @@ async function getGroupAccess(userId){
     const data=await response.json().catch(()=>({}));
     if(response.ok)return data;
     const error=new Error(label+" failed ("+response.status+"): "+(data.errors?.[0]?.message||data.message||"Roblox API request failed."));
-    error.status=response.status;
-    lastError=error;
+    error.status=response.status;lastError=error;
     if(response.status!==429&&response.status<500)throw error;
     const retryAfter=Number(response.headers.get("retry-after"));
-    if(attempt<3)await new Promise(resolve=>setTimeout(resolve,Number.isFinite(retryAfter)&&retryAfter>0?Math.min(retryAfter*1000,4000):400*(attempt+1)));
+    if(attempt<3)await new Promise(resolve=>setTimeout(resolve,Number.isFinite(retryAfter)&&retryAfter>0?Math.min(retryAfter*1000,5000):500*(attempt+1)));
    }catch(error){
     lastError=error;
     if(error.status&&error.status!==429&&error.status<500)throw error;
-    if(attempt<3)await new Promise(resolve=>setTimeout(resolve,400*(attempt+1)));
+    if(attempt<3)await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
    }finally{clearTimeout(timer);}
   }
   throw lastError||new Error(label+" failed: Roblox did not respond after several attempts.");
  };
  let membershipData;
  try{
-  membershipData=await requestJson(
-   "https://groups.roblox.com/v2/users/"+userIdString+"/groups/roles",
-   "Roblox v2 group membership lookup"
-  );
+  membershipData=await requestJson("https://groups.roblox.com/v2/users/"+userIdString+"/groups/roles","Roblox v2 group membership lookup");
   if(!Array.isArray(membershipData.data))throw new Error("Roblox v2 group membership response was incomplete.");
  }catch(v2Error){
-  console.warn("Roblox v2 group lookup failed; trying the compatible v1 endpoint:",v2Error.message);
+  console.warn("Roblox v2 group lookup failed; trying v1:",v2Error.message);
   try{
-   membershipData=await requestJson(
-    "https://groups.roblox.com/v1/users/"+userIdString+"/groups/roles",
-    "Roblox v1 group membership fallback"
-   );
+   membershipData=await requestJson("https://groups.roblox.com/v1/users/"+userIdString+"/groups/roles","Roblox v1 group membership fallback");
    if(!Array.isArray(membershipData.data))throw new Error("Roblox v1 group membership response was incomplete.");
   }catch(v1Error){
-   throw new Error("Roblox could not verify this account against Random Supermarket using either group lookup endpoint. v2: "+v2Error.message+"; v1: "+v1Error.message);
+   throw new Error("Roblox could not verify this account against Random Supermarket. v2: "+v2Error.message+"; v1: "+v1Error.message);
   }
  }
  const memberships=membershipData.data;
- const membership=memberships.find(item=>String(item.group?.id||"")===groupId);
+ const membership=memberships.find(item=>String(item.group?.id??item.groupId??item.id??"")===groupId);
  if(!membership){
   return {id:groupId,name:"Random Supermarket",verified:false,isStaff:false,isManagement:false,isHrOrAbove:false,isMr:false,isHr:false,isPresidential:false,isPresidentOrAbove:false,roleName:"Not a group member"};
  }
- const memberRole=membership.role||{};
- const roleName=String(memberRole.name||"Unknown role").trim();
- const memberRank=Number(memberRole.rank);
- if(!Number.isFinite(memberRank))throw new Error("Roblox confirmed your group membership but did not return a valid role rank.");
+ // Roblox group memberships can return a single legacy role or a multi-role array.
+ const roleCandidates=[];
+ if(Array.isArray(membership.roles))roleCandidates.push(...membership.roles);
+ if(membership.role)roleCandidates.push(membership.role);
+ if(membership.groupRole)roleCandidates.push(membership.groupRole);
+ const normalizedCandidates=roleCandidates.map(item=>item?.role||item).filter(item=>item&&typeof item==="object");
+ const uniqueRoles=[];
+ const seenRoles=new Set();
+ for(const role of normalizedCandidates){
+  const key=String(role.id??role.roleId??role.name??"").toLowerCase();
+  if(key&&!seenRoles.has(key)){seenRoles.add(key);uniqueRoles.push(role);}
+ }
+ const memberRole=uniqueRoles[0]||{};
+ const roleName=String(memberRole.name||membership.roleName||membership.name||"Unknown role").trim();
+ const memberRank=Number(memberRole.rank??membership.rank);
  const normalizedRole=roleName.toLowerCase();
- // Group-role metadata is useful for rank thresholds, but it must not block
- // verification of a member whose membership endpoint already confirmed them.
+ if(!roleName||roleName==="Unknown role")throw new Error("Roblox confirmed the group membership but did not include a readable role. Please retry in a moment.");
+ // Role metadata is only used for dashboard classification; a metadata outage
+ // must never turn an already-confirmed group member into a verification failure.
  let roles=[];
  try{
-  const roleData=await requestJson(
-   "https://groups.roblox.com/v1/groups/"+encodeURIComponent(groupId)+"/roles",
-   "Roblox group role lookup"
-  );
+  const roleData=await requestJson("https://groups.roblox.com/v1/groups/"+groupId+"/roles","Roblox group role lookup");
   roles=Array.isArray(roleData.roles)?roleData.roles:[];
- }catch(error){
-  console.warn("Roblox role metadata unavailable; using the verified membership role name:",error.message);
- }
+ }catch(error){console.warn("Roblox role metadata unavailable; using the returned membership roles:",error.message);}
  const findRole=name=>roles.find(role=>String(role.name||"").trim().toLowerCase()===name.toLowerCase());
  const assistant=findRole("Store Assistant");
  const director=findRole("Store Director");
- const assistantRank=Number(assistant?.rank);
- const directorRank=Number(director?.rank);
- // If either MR boundary is missing, deny MR classification only; do not
- // accidentally deny Presidential access to the President or higher ranks.
- const hasValidMrThreshold=Number.isFinite(assistantRank)&&Number.isFinite(directorRank)&&assistantRank<=directorRank;
- const presidentRole=findRole("President");
- const presidentRank=Number(presidentRole?.rank);
- const isPresidentOrAbove=normalizedRole==="president"||(!!presidentRole&&Number.isFinite(presidentRank)&&memberRank>=presidentRank);
- const isPresidential=normalizedRole==="vice president"||isPresidentOrAbove;
- const isMr=hasValidMrThreshold&&memberRank>=assistantRank&&memberRank<=directorRank;
+ const assistantRank=Number(assistant?.rank),directorRank=Number(director?.rank);
+ const hasValidMrThreshold=Number.isFinite(memberRank)&&Number.isFinite(assistantRank)&&Number.isFinite(directorRank)&&assistantRank<=directorRank;
+ const presidentialRoles=new Set(["vice president","president","vice chairman","chairman","store chairman"]);
  const hrDashboardRoles=new Set(["senior executive staffing","staffing department"]);
+ const isPresidentOrAbove=presidentialRoles.has(normalizedRole);
+ const isPresidential=presidentialRoles.has(normalizedRole);
+ const isMr=hasValidMrThreshold&&memberRank>=assistantRank&&memberRank<=directorRank;
  const isHr=hrDashboardRoles.has(normalizedRole);
+ // A confirmed member of this group may enter the staff portal. Individual
+ // dashboard permissions remain separately restricted by isMr/isHr/isPresidential.
  return {
   id:groupId,
   name:"Random Supermarket",
@@ -114,11 +112,12 @@ async function getGroupAccess(userId){
   isHr,
   isPresidential,
   isPresidentOrAbove,
-  isStaff:isMr||isHr||isPresidential,
+  isStaff:true,
   isManagement:isMr||isPresidential,
   isHrOrAbove:isHr||isPresidential,
   roleName,
-  rank:memberRank
+  rank:Number.isFinite(memberRank)?memberRank:null,
+  roles:uniqueRoles.map(role=>({id:role.id??null,name:String(role.name||"").trim(),rank:Number.isFinite(Number(role.rank))?Number(role.rank):null}))
  };
 }
 module.exports={crypto,OAUTH,GROUP_ID,required,b64,signed,unsign,cookie,clearCookie,cookies,encrypt,decrypt,redirectUri,roblox,openCloud,getGroupAccess};

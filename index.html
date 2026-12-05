@@ -331,8 +331,7 @@ document.getElementById("nav").addEventListener("click",e=>{let b=e.target.close
     saveShiftState();toast("Shift claim submitted for approval.");render("Shift Center");
   };
   window.submitHostedShift=function(){
-    const date=document.getElementById("hostShiftDate")?.value,slot=document.getElementById("hostShiftSlot")?.value,type=document.getElementById("hostShiftType")?.value;
-    if(date!==todayISO())return toast("Hosted shifts can only be submitted for today.");
+    const date=todayISO(),slot=document.getElementById("hostShiftSlot")?.value,type=document.getElementById("hostShiftType")?.value;
     const now=Date.now(),last=state.hosted.find(x=>x.host===state.user&&x.createdAt);
     if(last&&now-last.createdAt<90*60*1000){const remaining=Math.ceil((90*60*1000-(now-last.createdAt))/60000);return toast("You can host another shift in about "+remaining+" minute(s). The required gap is 90 minutes.");}
     if(state.hosted.some(x=>x.host===state.user&&x.date===date&&x.slot===slot))return toast("You already submitted a hosted shift for this time slot.");

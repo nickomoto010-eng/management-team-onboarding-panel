@@ -622,13 +622,15 @@ button,a,input,select{max-width:100%}
 (function(){
  const esc=s=>String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
  const leadership = new Set([
-  "chief executive officer","chief operating officer","chief administrative officer",
-  "vice president","president","vice chairman","chairman","senior executive"
+  "vice president",
+  "president",
+  "vice chairperson",
+  "store chairperson"
  ]);
  const nav=document.getElementById("nav");
  const button=document.createElement("button");
  button.dataset.page="Presidential Dashboard";
- button.textContent="👑 Presidential Team";
+ button.textContent="👑 Presidential Team Dashboard";
  button.className="hidden";
  const mr=nav.querySelector('[data-page="MR Dashboard"]');
  if(mr&&mr.nextSibling)nav.insertBefore(button,mr.nextSibling);else nav.appendChild(button);
@@ -636,7 +638,7 @@ button,a,input,select{max-width:100%}
  function view(){
   const name=profile?.displayName||profile?.name||profile?.username||"Verified Executive";
   return '<div class="pres-wrap">'+
-   '<section class="pres-hero"><div><small class="muted">RANDOM SUPERMARKET · EXECUTIVE OFFICE</small><h2>👑 Presidential Team Dashboard</h2><p>Executive oversight for leadership, management operations, staffing, and store-wide priorities.</p></div><div class="pill">● VERIFIED LEADERSHIP</div></section>'+
+   '<section class="pres-hero"><div><small class="muted">RANDOM SUPERMARKET · EXECUTIVE OFFICE</small><h2>👑 Presidential Team Dashboard</h2><p>Executive access to both the MR and HR dashboards, with special presidential logging and oversight.</p></div><div class="pill">● VERIFIED LEADERSHIP</div></section>'+
    '<div class="stats">'+
     '<div class="stat"><span class="ico">👤</span><div><label>Signed-in Executive</label><strong>'+esc(name)+'</strong><label>Roblox verified</label></div></div>'+
     '<div class="stat"><span class="ico">🏷</span><div><label>Group Position</label><strong>'+esc(role)+'</strong><label>Random Supermarket</label></div></div>'+

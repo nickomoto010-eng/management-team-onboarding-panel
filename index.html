@@ -1136,9 +1136,9 @@ button,a,input,select{max-width:100%}
    const canCoHost=access.isMr===true||access.isHr===true||access.isPresidential===true||access.isPresidentOrAbove===true;
    const canOversee=roleName==="staffing aspirant"||roleName==="store director";
    box.innerHTML=shifts.length?shifts.map(s=>{
-    const match=String(s.time_slot||"").match(/(\\d{1,2}):(\\d{2})\\s*(AM|PM)/i);
+    const match=String(s.time_slot||"").match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
     let open=false,locked=false;
-    if(match&&/^\\d{4}-\\d{2}-\\d{2}$/.test(String(s.shift_date||""))){
+    if(match&&/^\d{4}-\d{2}-\d{2}$/.test(String(s.shift_date||""))){
      let hour=Number(match[1])%12;if(match[3].toUpperCase()==="PM")hour+=12;
      const starts=new Date(s.shift_date+"T"+String(hour).padStart(2,"0")+":"+match[2]+":00").getTime(),now=Date.now();
      open=now>=starts-10*60*1000&&now<starts;locked=now>=starts;
@@ -1183,9 +1183,9 @@ button,a,input,select{max-width:100%}
    const canCoHost=access.isMr===true||access.isHr===true||access.isPresidential===true||access.isPresidentOrAbove===true;
    const canOversee=roleName==="staffing aspirant"||roleName==="store director";
    box.innerHTML=rows.length?rows.map(s=>{
-    const match=String(s.time_slot||"").match(/(\\d{1,2}):(\\d{2})\\s*(AM|PM)/i);
+    const match=String(s.time_slot||"").match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
     let open=false,locked=false;
-    if(match&&/^\\d{4}-\\d{2}-\\d{2}$/.test(String(s.shift_date||""))){
+    if(match&&/^\d{4}-\d{2}-\d{2}$/.test(String(s.shift_date||""))){
      let hour=Number(match[1])%12;if(match[3].toUpperCase()==="PM")hour+=12;
      const starts=new Date(s.shift_date+"T"+String(hour).padStart(2,"0")+":"+match[2]+":00").getTime(),now=Date.now();
      open=now>=starts-10*60*1000&&now<starts;locked=now>=starts;

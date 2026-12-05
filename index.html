@@ -1236,6 +1236,7 @@ button,a,input,select{max-width:100%}
   ]},
   mr:{title:"MR Dashboard",description:"Weekly responsibilities, shift coordination, team directory, and member updates.",features:[
    ["My Quota","☑","My Weekly Quota","Track normal and alternative quota progress."],
+   ["Requests & Leave","📝","Requests & Leave of Absence","Submit an LOA or quota-exemption request and track its review status."],
    ["Shift Center","🗓","Shift Center","Claim shifts, host shifts, and claim available team roles."],
    ["Management Team","👥","Management Directory","View fellow management members and Roblox avatars."],
    ["Announcements","📢","Announcements","Read Random Supermarket management updates."],
@@ -1272,7 +1273,8 @@ button,a,input,select{max-width:100%}
  }
  window.rsChooseWorkspace=showWorkspace;
  window.rsOpenTool=function(page){
-  if(page==="MR Shift Oversight"){priorRender("HR Dashboard");const target=document.getElementById("rsHrShiftOversight");if(target)target.scrollIntoView({behavior:"smooth",block:"start"});}
+  if(page==="Requests & Leave"){priorRender("MR Dashboard");const target=document.getElementById("rsMrOps");if(target)target.scrollIntoView({behavior:"smooth",block:"start"});}
+  else if(page==="MR Shift Oversight"){priorRender("HR Dashboard");const target=document.getElementById("rsHrShiftOversight");if(target)target.scrollIntoView({behavior:"smooth",block:"start"});}
   else priorRender(page);
   const content=document.getElementById("content");
   if(page==="Shift Center"&&!document.getElementById("rsMrShiftBoard")){const panel=document.createElement("section");panel.className="hr-panel";panel.style.marginTop="14px";const heading=document.createElement("h3");heading.textContent="🤝 Shared MR Shift Board";panel.appendChild(heading);const note=document.createElement("p");note.className="muted";note.textContent="Verified management members can claim an open co-host or overseer role. Each role can only be claimed once.";panel.appendChild(note);const board=document.createElement("div");board.id="rsMrShiftBoard";panel.appendChild(board);content.appendChild(panel);window.rsRefreshShiftBoards?.()}
@@ -1331,4 +1333,30 @@ button,a,input,select{max-width:100%}
  window.rsRefreshRobloxHeader();
 })();
 </script>
+
+<style>
+/* RS dashboard visual refresh: clearer hierarchy, premium cards, and mobile-first spacing */
+.dashboard-line{margin:0 0 22px;padding:18px;border:1px solid rgba(79,170,255,.22);border-radius:20px;background:linear-gradient(145deg,rgba(8,31,75,.88),rgba(4,15,43,.94));box-shadow:0 14px 36px rgba(0,0,0,.18)}
+.dashboard-line-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px;color:#eaf5ff}
+.dashboard-line-title b{font-size:15px;letter-spacing:.04em}.dashboard-line-title span{font-size:12px;color:#a9c8ee}
+.dashboard-main-picker{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.dashboard-feature-picker{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.dashboard-choice{position:relative;isolation:isolate;overflow:hidden;min-height:148px;padding:19px;border:1px solid rgba(79,184,255,.32);border-radius:17px;background:linear-gradient(145deg,#103d83 0%,#09275c 58%,#06183e 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 9px 22px rgba(0,0,0,.16);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+.dashboard-choice:before{content:"";position:absolute;z-index:-1;right:-35px;top:-45px;width:115px;height:115px;border-radius:50%;background:radial-gradient(circle,rgba(43,197,255,.24),transparent 70%)}
+.dashboard-choice:hover,.dashboard-choice:focus-visible{transform:translateY(-3px);border-color:#49dcff;box-shadow:0 13px 30px rgba(0,129,255,.2),inset 0 1px 0 rgba(255,255,255,.12);outline:none}
+.dashboard-choice.selected{border-color:#4ce0ff;background:linear-gradient(145deg,#1456a4,#0a3474 65%,#072252);box-shadow:0 0 0 1px rgba(76,224,255,.25),0 0 24px rgba(0,174,255,.2)}
+.dashboard-choice strong{font-size:16px;line-height:1.3;margin:10px 0 5px}.dashboard-choice span{display:block;line-height:1.45;font-size:12px;color:#c1d9f7}
+.dashboard-main-picker .dashboard-choice{min-height:132px}
+.rs-exec-command,.rs-mr-workspace,.hr-workspace,.rs-team-directory{border-radius:20px}
+.rs-exec-banner{border-radius:20px!important;box-shadow:0 15px 38px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.12)}
+.rs-exec-panel,.hr-panel,.rs-v2-panel{border:1px solid rgba(83,166,255,.2);border-radius:17px;box-shadow:0 10px 28px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.035)}
+.rs-exec-form .field input,.rs-exec-form .field select,.rs-exec-form .field textarea{width:100%;max-width:100%;border:1px solid rgba(100,177,255,.35);border-radius:11px;background:#071a3c;color:#f3f8ff;padding:11px 12px;min-height:44px}
+.rs-exec-form .field textarea{min-height:112px;resize:vertical}
+.rs-exec-form .field input:focus,.rs-exec-form .field select:focus,.rs-exec-form .field textarea:focus{outline:2px solid rgba(48,207,255,.45);border-color:#39d5ff}
+.rs-exec-item,.hr-shift-card{border:1px solid rgba(91,164,255,.18);border-radius:13px;background:rgba(6,25,59,.62);padding:13px;margin:9px 0}
+.rs-team-person{transition:transform .18s ease,border-color .18s ease}.rs-team-person:hover{transform:translateY(-2px);border-color:#3acfff}
+@media(max-width:900px){.dashboard-feature-picker{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-main-picker{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.dashboard-line{padding:12px;margin-bottom:14px;border-radius:15px}.dashboard-line-title{align-items:flex-start;flex-direction:column;gap:3px}.dashboard-main-picker,.dashboard-feature-picker{grid-template-columns:1fr}.dashboard-main-picker .dashboard-choice,.dashboard-choice{min-height:104px;padding:14px}.dashboard-choice strong{font-size:15px}.dashboard-choice span{font-size:12px}.rs-exec-form{grid-template-columns:1fr!important}.rs-exec-form .wide{grid-column:auto!important}.rs-exec-panel,.hr-panel{padding:13px!important}}
+@media(prefers-reduced-motion:reduce){.dashboard-choice,.rs-team-person{transition:none}.dashboard-choice:hover,.rs-team-person:hover{transform:none}}
+</style>
 </body></html>

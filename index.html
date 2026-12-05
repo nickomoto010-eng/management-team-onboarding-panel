@@ -622,6 +622,7 @@ button,a,input,select{max-width:100%}
 <script>
 /* Presidential Team access is granted only after server-side Roblox group verification. */
 (function(){
+ const esc=s=>String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
  const leadership = new Set([
   "chief executive officer","chief operating officer","chief administrative officer",
   "vice president","president","vice chairman","chairman","senior executive"
@@ -674,11 +675,8 @@ button,a,input,select{max-width:100%}
   if(user)user.textContent=profile.displayName||profile.name||profile.username||"Roblox User";
   if(rank)rank.textContent="🏷 "+(role||"Verified Roblox member");
   const params=new URLSearchParams(location.search);
-  if(params.get("roblox")==="connected"){
-   history.replaceState({},document.title,location.pathname);
-   if(isLeader)window.go("Presidential Dashboard");
-   else window.go("Dashboard");
-  }
+  if(params.has("roblox"))history.replaceState({},document.title,location.pathname);
+  window.go(isLeader?"Presidential Dashboard":"Dashboard");
  }).catch(()=>{button.classList.add("hidden")});
 })();
 </script>

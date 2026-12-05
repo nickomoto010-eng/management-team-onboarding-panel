@@ -1132,7 +1132,7 @@ button,a,input,select{max-width:100%}
   let box=document.getElementById("rsHrShiftOversight");if(!box){const host=document.querySelector(".hr-workspace");if(host){const panel=document.createElement("section");panel.className="hr-panel";panel.innerHTML="<div class=hr-panel-head><h3>🗓 MR Shift Claim Oversight</h3><span class=pill>Live shared records</span></div><p class=muted>Review MR shift claims and open co-host or overseer roles.</p><div id=rsHrShiftOversight></div>";host.appendChild(panel);box=document.getElementById("rsHrShiftOversight")}}if(!box)return;box.innerHTML='<div class="empty">Loading MR shift claims…</div>';
   try{const response=await fetch("/api/roblox/executive-operations",{credentials:"same-origin",cache:"no-store"}),data=await response.json();if(!response.ok)throw new Error(data.error||"Could not load shift records.");const shifts=data.shifts||[];
    const access=window.rsCurrentGroupAccess||{},roleName=String(access.roleName||state.rank||"").trim().toLowerCase();
-   const canCoHost=access.isMr===true||access.isHr===true||access.isPresidential===true||access.isPresidentOrAbove===true;
+   const canCoHost=access.isMr===true||access.isHr===true||roleName==="staffing aspirant"||access.isPresidential===true||access.isPresidentOrAbove===true;
    const canOversee=roleName==="staffing aspirant"||roleName==="store director";
    box.innerHTML=shifts.length?shifts.map(s=>{
     const match=String(s.time_slot||"").match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);

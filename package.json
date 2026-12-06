@@ -1,0 +1,8 @@
+{
+  "name": "random-supermarket-management-panel",
+  "version": "2.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node tests/syntax-check.js"
+  }
+}

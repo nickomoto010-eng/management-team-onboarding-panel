@@ -30,7 +30,7 @@ module.exports=async function(req,res){
   if(!allowed.has(eventType))return send(res,400,{error:"Choose a valid presidential log category."});
   if(details.length<5||details.length>1500)return send(res,400,{error:"Log details must be between 5 and 1500 characters."});
   if(target.length>100)return send(res,400,{error:"Target must be 100 characters or fewer."});
-  const row={actor_id:String(session.profile.id),actor_name:String(session.profile.name||session.profile.username||"Executive").slice(0,64),actor_role:access.roleName,event_type:eventType,target,details,created_at:new Date().toISOString()};
+  const row={actor_id:String(session.profile.id),actor_name:String(session.profile.displayName||session.profile.username||"Executive").slice(0,64),actor_role:access.roleName,event_type:eventType,target,details,created_at:new Date().toISOString()};
   const saved=await request(endpoint,{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(row)});
   return send(res,201,{log:Array.isArray(saved)?saved[0]||null:saved});
  }catch(error){

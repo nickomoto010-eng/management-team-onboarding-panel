@@ -40,11 +40,12 @@ module.exports=async function(req,res){
   };
   if(req.method==="GET"){
    if(isHr&&!isPresident){
+    const hrLoas=await request("management_hr_loa_requests?select=*&"+(access.isStaffingColeadOrAbove===true?"":"requester_id=eq."+encodeURIComponent(userId)+"&")+"order=created_at.desc&limit=150");
     const [shifts,quotas]=await Promise.all([
      request("management_shift_logs?select=*&order=shift_date.desc,created_at.desc&limit=200"),
      request("management_quota_records?select=user_id,username,role_name,quota_week,normal_progress,alternative_progress,updated_at&order=updated_at.desc&limit=500")
     ]);
-    return send(res,200,{shifts,quotas,viewerRole:access.roleName,warnings:missingTables});
+    return send(res,200,{shifts,quotas,hrLoas,canReviewHrLoa:access.isStaffingColeadOrAbove===true,viewerRole:access.roleName,warnings:missingTables});
    }
    if(!isPresident){
     const [requests,shifts]=await Promise.all([
@@ -129,6 +130,29 @@ module.exports=async function(req,res){
    const item=claimed[0];
    await writeLog(role==="co_host"?"Shift co-host claimed":"Shift overseer claimed","Management",item.host_name,"Claimed",item.shift_type+" · "+item.shift_date+" · "+item.time_slot+" · "+userName);
    return send(res,200,{shift:item,claimedRole:role});
+  }
+  if(action==="hr_loa_submit"){
+   if(!isHr)return send(res,403,{error:"Only verified HR members can submit an HR leave request."});
+   const startDate=clean(body.startDate,10),endDate=clean(body.endDate,10),reason=clean(body.reason,1200);
+   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(startDate)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(endDate)||endDate<startDate)return send(res,400,{error:"Enter valid HR leave start and end dates."});
+   if(reason.length<10)return send(res,400,{error:"Please provide at least 10 characters explaining your leave."});
+   const row={requester_id:userId,requester_name:userName,requester_role:access.roleName,start_date:startDate,end_date:endDate,reason,status:"Pending",created_at:new Date().toISOString()};
+   const saved=await request("management_hr_loa_requests",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(row)});
+   const item=Array.isArray(saved)?saved[0]:saved;
+   await writeLog("HR leave of absence submitted","HR",userName,"Pending",startDate+" to "+endDate+" · "+reason);
+   return send(res,201,{request:item});
+  }
+  if(action==="hr_loa_decision"){
+   if(access.isStaffingColeadOrAbove!==true)return send(res,403,{error:"Staffing Co-lead rank or above is required to review HR leave requests."});
+   const id=Number(body.requestId),status=body.status==="Approved"?"Approved":body.status==="Denied"?"Denied":"";
+   const reviewNote=clean(body.reviewNote,800);
+   if(!Number.isInteger(id)||id<1||!status)return send(res,400,{error:"A valid HR leave request and decision are required."});
+   const query=new URLSearchParams({id:"eq."+id,status:"eq.Pending",select:"*"});
+   const updated=await request("management_hr_loa_requests?"+query.toString(),{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({status,reviewer_id:userId,reviewer_name:userName,reviewer_role:access.roleName,review_note:reviewNote,reviewed_at:new Date().toISOString()})});
+   if(!Array.isArray(updated)||!updated.length)return send(res,409,{error:"This HR leave request was already reviewed or could not be found."});
+   const item=updated[0];
+   await writeLog("HR leave request "+status.toLowerCase(),"HR",item.requester_name,status,item.start_date+" to "+item.end_date+" · Reviewed by "+userName+(reviewNote?" · "+reviewNote:""));
+   return send(res,200,{request:item});
   }
   if(action==="mr_request"){
    if(!isMr)return send(res,403,{error:"Only verified MR members can submit these requests."});

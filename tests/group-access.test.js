@@ -75,6 +75,12 @@ async function runCase({ memberRole, groupRoles, isMember = true }) {
   });
   assert.equal(chiefOperations.isPresidential, true, "The live group role Chief Operations Officer must be recognized");
 
+  const chiefAdmin = await runCase({
+    memberRole: { id: 8, name: "Chief Administative Officer", rank: 7 },
+    groupRoles: [{ id: 1, name: "Store Assistant", rank: 18 }, { id: 2, name: "Store Director", rank: 15 }],
+  });
+  assert.equal(chiefAdmin.isPresidential, true, "The live group role spelling Chief Administative Officer must be recognized");
+
   const notMember = await runCase({ isMember: false, groupRoles: [] });
   assert.equal(notMember.isGroupMember, false);
   assert.equal(notMember.verified, false);
@@ -85,6 +91,7 @@ async function runCase({ memberRole, groupRoles, isMember = true }) {
   console.log("PASS group access: non-member denied");
   console.log("PASS group access: Staffing Co lead recognized");
   console.log("PASS group access: Chief Operations Officer recognized");
+  console.log("PASS group access: Chief Administative Officer recognized");
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;

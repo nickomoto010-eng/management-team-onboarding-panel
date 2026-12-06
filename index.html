@@ -213,6 +213,19 @@ try{
  loginView("The portal could not restore your saved session: "+(e.message||"Unknown error")+". Your login has not been cleared. Retry the check before signing in again.");
 }
 }
+// Re-check Roblox group access while the dashboard remains open.
+setInterval(async()=>{
+ if(!state.profile)return;
+ try{
+  await api("/api/auth/roblox/me");
+ }catch(error){
+  if(error&&error.status===401){
+   state.profile=null;state.group=null;
+   history.replaceState({},document.title,location.pathname);
+   loginView(error.message||"Your Random Supermarket rank no longer allows portal access. Please reconnect with an approved rank.");
+  }
+ }
+},60000);
 init();
 })();
 </script>

@@ -124,7 +124,7 @@ const isHr=()=>state.group?.verified===true&&(state.group.isHr===true||state.gro
 const isMr=()=>state.group?.verified===true&&(state.group.isMr===true||isHr()||isPres());
 const isStaffingAspirantOrAbove=()=>state.group?.verified===true&&state.group.isStaffingAspirantOrAbove===true;
 const canEnter=()=>state.group?.verified===true;
-const isPageAllowed=p=>p==="Dashboard"||p==="Onboarding"&&(isMr()||isHr()||isPres())||p==="My Quota"&&(isMr()||isHr()||isPres())||p==="Shift Management"&& (isMr()||isHr()||isStaffingAspirantOrAbove())||p==="MR Requests"&&(isMr()||isHr()||isPres())||p==="Team Directory"&&(isMr()||isHr()||isPres())||p==="HR Dashboard"&&isHr()||p==="Presidential Dashboard"&&(isPres()||isHr());
+const isPageAllowed=p=>p==="Dashboard"||p==="Onboarding"&&(isMr()||isHr()||isPres())||p==="My Quota"&&(isMr()||isHr()||isPres())||p==="Shift Management"&& (isMr()||isHr()||isStaffingAspirantOrAbove())||p==="MR Requests"&&(isMr()||isHr()||isPres())||p==="Team Directory"&&(isMr()||isHr()||isPres())||p==="HR Dashboard"&&isHr()||p==="Presidential Dashboard"&&isPres();
 function toast(msg){const el=$("#toast");el.textContent=msg;el.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display="none",3500)}
 async function api(url,options){const r=await fetch(url,Object.assign({credentials:"same-origin",cache:"no-store"},options||{}));const d=await r.json().catch(()=>({}));if(!r.ok){const error=new Error(d.error||d.detail||"Request failed ("+r.status+")");error.status=r.status;error.url=url;throw error}return d}
 function withTimeout(promise,ms,message){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(message)),ms)})]).finally(()=>clearTimeout(timer))}

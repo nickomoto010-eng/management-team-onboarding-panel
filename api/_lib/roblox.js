@@ -29,9 +29,9 @@ async function getGroupAccess(userId){
  const userIdString=encodeURIComponent(rawUserId);
  const requestJson=async(url,label)=>{
   let lastError;
-  for(let attempt=0;attempt<4;attempt++){
+  for(let attempt=0;attempt<2;attempt++){
    const controller=new AbortController();
-   const timer=setTimeout(()=>controller.abort(),12000);
+   const timer=setTimeout(()=>controller.abort(),5000);
    try{
     const response=await fetch(url,{headers:{Accept:"application/json","User-Agent":"RandomSupermarketManagementPanel/1.0"},signal:controller.signal});
     const data=await response.json().catch(()=>({}));
@@ -40,11 +40,11 @@ async function getGroupAccess(userId){
     error.status=response.status;lastError=error;
     if(response.status!==429&&response.status<500)throw error;
     const retryAfter=Number(response.headers.get("retry-after"));
-    if(attempt<3)await new Promise(resolve=>setTimeout(resolve,Number.isFinite(retryAfter)&&retryAfter>0?Math.min(retryAfter*1000,5000):500*(attempt+1)));
+    if(attempt<1)await new Promise(resolve=>setTimeout(resolve,Number.isFinite(retryAfter)&&retryAfter>0?Math.min(retryAfter*1000,1000):350));
    }catch(error){
     lastError=error;
     if(error.status&&error.status!==429&&error.status<500)throw error;
-    if(attempt<3)await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
+    if(attempt<1)await new Promise(resolve=>setTimeout(resolve,350));
    }finally{clearTimeout(timer);}
   }
   throw lastError||new Error(label+" failed: Roblox did not respond after several attempts.");

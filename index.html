@@ -207,8 +207,8 @@ try{
  state.page="Dashboard";shell();await loadData(false);
 }catch(e){
  if(e&&e.status===401){
-  if(callbackError){history.replaceState({},document.title,location.pathname);loginView(callbackError);return}
-  loginView("The saved Roblox session was not found. Please connect Roblox again.");return;
+  history.replaceState({},document.title,location.pathname);
+  loginView(e.message||"Your saved Roblox session is no longer valid. Please connect Roblox again.");return;
  }
  loginView("The portal could not restore your saved session: "+(e.message||"Unknown error")+". Your login has not been cleared. Retry the check before signing in again.");
 }

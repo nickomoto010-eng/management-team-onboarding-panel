@@ -14,6 +14,26 @@
 <div id="root"><div class="login"><div class="brandmark">🛒</div><div class="eyebrow">Random Supermarket · Management</div><h1>Management Team Portal</h1><p>Sign in with your Roblox account to securely verify your group role and open your workspace.</p><button class="btn" id="loginBtn">Continue with Roblox</button><p style="font-size:11px;margin-top:18px">Access is based on your verified role in Random Supermarket.</p></div></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
+document.addEventListener("click",async function(e){
+ const b=e.target.closest("#loginBtn");
+ if(!b||b.onclick)return;
+ e.preventDefault();
+ b.disabled=true;b.textContent="Connecting…";
+ try{
+  const r=await fetch("/api/auth/roblox/start",{method:"POST",credentials:"same-origin",cache:"no-store"});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.authorizationUrl)throw new Error(d.error||d.detail||"Could not start Roblox sign-in ("+r.status+").");
+  location.assign(d.authorizationUrl);
+ }catch(err){
+  const root=document.getElementById("root");
+  const notice=document.createElement("div");
+  notice.className="notice error";notice.textContent=err.message;
+  root.querySelector(".login")?.prepend(notice);
+  b.disabled=false;b.textContent="Continue with Roblox";
+ }
+},true);
+</script>
+<script>
 (function(){
 "use strict";
 const $=s=>document.querySelector(s), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

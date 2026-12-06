@@ -127,8 +127,8 @@ async function getGroupAccess(userId){
   roleName,
   rank:Number.isFinite(memberRank)?memberRank:null,
   isStoreAssistantOrAbove:Number.isFinite(assistantRank)&&uniqueRoles.some(role=>Number.isFinite(Number(role.rank))&&Number(role.rank)>=assistantRank),
-  isStoreManagerOrAbove:Number.isFinite(storeManagerRank)&&uniqueRoles.some(role=>Number.isFinite(Number(role.rank))&&Number(role.rank)>=storeManagerRank),
-  isStaffingAspirantOrAbove:Number.isFinite(staffingAspirantRank)&&uniqueRoles.some(role=>Number.isFinite(Number(role.rank))&&Number(role.rank)>=staffingAspirantRank),
+  isStoreManagerOrAbove:isPresidential||(Number.isFinite(storeManagerRank)&&uniqueRoles.some(role=>Number.isFinite(Number(role.rank))&&Number(role.rank)>=storeManagerRank)),
+  isStaffingAspirantOrAbove:isPresidential||(Number.isFinite(staffingAspirantRank)&&uniqueRoles.some(role=>Number.isFinite(Number(role.rank))&&Number(role.rank)>=staffingAspirantRank)),
   isStaffingColeadOrAbove:isStaffingColeadOrAbove||isPresidential,
   roles:uniqueRoles.map(role=>({id:role.id??null,name:String(role.name||"").trim(),rank:Number.isFinite(Number(role.rank))?Number(role.rank):null}))
  };

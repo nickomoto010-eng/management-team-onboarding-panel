@@ -77,20 +77,23 @@ module.exports=async function(req,res){
   });
   if(!profile.sub)return fail("Roblox sign-in completed, but Roblox did not return a verified account ID.");
 
+  // Keep the browser session cookie compact. Roblox OAuth tokens are
+  // not needed after /userinfo and can exceed browser cookie size limits.
+  // Discard them instead of putting credentials into the client cookie.
   const session={
    profile:{
     id:String(profile.sub),
     username:profile.preferred_username||"",
     displayName:profile.name||profile.nickname||"",
-    profileUrl:profile.profile||("https://www.roblox.com/users/"+profile.sub+"/profile"),
-    avatar:profile.picture||null
+    profileUrl:profile.profile||("https://www.roblox.com/users/"+profile.sub+"/profile")
    },
-   accessToken:tokens.access_token,
-   refreshToken:tokens.refresh_token||null,
-   expiresAt:Date.now()+Math.min(Number(tokens.expires_in||900),3600)*1000
+   expiresAt:Date.now()+60*60*24*30*1000
   };
-
-  cookie(res,"mtp_session",encrypt(session),60*60*24*30);
+  const encryptedSession=encrypt(session);
+  if(Buffer.byteLength(encryptedSession,"utf8")>3500){
+   return fail("Roblox returned an unusually large profile session. Please try signing in again.");
+  }
+  cookie(res,"mtp_session",encryptedSession,60*60*24*30);
   clearCookie(res,"mtp_oauth");
   return res.redirect(302,"/?roblox=connected");
  }catch(error){

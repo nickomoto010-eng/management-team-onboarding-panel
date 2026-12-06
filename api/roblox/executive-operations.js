@@ -11,7 +11,7 @@ module.exports=async function(req,res){
   const access=await getGroupAccess(session.profile.id);
   if(!access.verified)return send(res,403,{error:"Verified Random Supermarket group membership is required."});
   const userId=String(session.profile.id);
-  const userName=clean(session.profile.username||session.profile.name||"Roblox User",64);
+  const userName=clean(session.profile.displayName||session.profile.username||"Roblox User",64);
   const isPresident=access.isPresidentOrAbove===true;
   const isMr=access.isMr===true;
   const isHr=access.isHr===true||access.isHrOrAbove===true;

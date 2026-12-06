@@ -49,15 +49,19 @@ module.exports=async function handler(req,res){
       return (Number.isFinite(rank)&&rank>=mrFloor&&rank<=Math.max(Number(assistant.rank),Number(director.rank)))||directoryRoleNames.has(name);
     }).sort((a,b)=>Number(a.rank)-Number(b.rank));
     const people=new Map(),warnings=[];
+    const currentId=String(session.profile.id);
+    const currentRole=String(access.roleName||session.profile.roleName||"Verified member");
+    people.set(currentId,{id:currentId,username:session.profile.username||"Roblox User",displayName:session.profile.displayName||session.profile.username||"Roblox User",role:currentRole,roleRank:Number(access.rank)||0,isCurrentUser:true});
     let roleIndex=0;
     const loadRole=async role=>{
+      if(!role||!/^\\d+$/.test(String(role.id||""))||Number(role.id)<=0){warnings.push(String(role?.name||"Unknown role")+": invalid Roblox role ID; skipped.");return;}
       let cursor="",pageCount=0;
       do{
         const url="https://groups.roblox.com/v1/groups/"+GROUP_ID+"/roles/"+role.id+"/users?limit=100&sortOrder=Asc"+(cursor?"&cursor="+encodeURIComponent(cursor):"");
         const page=await get(url);
         for(const item of page.data||[]){
           const user=item.user||item,id=String(user.userId||user.id||"");
-          if(/^\d+$/.test(id)&&!people.has(id))people.set(id,{id,username:user.username||"Roblox User",displayName:user.displayName||user.username||"Roblox User",role:role.name});
+          if(/^\d+$/.test(id)&&!people.has(id))people.set(id,{id,username:user.username||"Roblox User",displayName:user.displayName||user.username||"Roblox User",role:role.name,roleRank:Number(role.rank)||0,isCurrentUser:false});
         }
         cursor=page.nextPageCursor||"";pageCount++;
         if(pageCount>100)throw new Error("Too many pages returned for "+role.name+".");
@@ -87,7 +91,8 @@ module.exports=async function handler(req,res){
       }
     };
     await Promise.all(Array.from({length:Math.min(2,batches.length)},()=>avatarWorker()));
-    return send(res,200,{members,total:members.length,groupId:GROUP_ID,partial:warnings.length>0,warnings:[...new Set(warnings)]});
+    members.sort((a,b)=>Number(Boolean(b.isCurrentUser))-Number(Boolean(a.isCurrentUser))||b.roleRank-a.roleRank||a.username.localeCompare(b.username));
+    return send(res,200,{members,total:members.length,groupId:GROUP_ID,currentUserId:currentId,currentUserRole:currentRole,partial:warnings.length>0,warnings:[...new Set(warnings)]});
   }catch(error){
     console.error("Roblox management directory failed:",error);
     return send(res,error.status||502,{error:"Roblox could not finish loading the Random Supermarket staff directory. Please retry in a moment.",detail:error.message});

@@ -81,8 +81,11 @@ module.exports=async function(req,res){
   }
   const body=bodyObject(req.body),action=clean(body.action,40);
   if(action==="shift_claim"){
-   if(access.isStoreManagerOrAbove!==true)return send(res,403,{error:"Store Manager rank or above is required to claim a shift."});
-   const shiftType=body.shiftType==="Normal Shift"?"Normal Shift":body.shiftType==="Recruitment Shift"?"Recruitment Shift":"",shiftDate=clean(body.shiftDate,10),timeSlot=clean(body.timeSlot,80);
+   const shiftType=body.shiftType==="Normal Shift"?"Normal Shift":body.shiftType==="Recruitment Shift"?"Recruitment Shift":"";
+   if(!shiftType)return send(res,400,{error:"Choose a valid shift type."});
+   if(shiftType==="Normal Shift"&&access.isStoreManagerOrAbove!==true)return send(res,403,{error:"Normal Shifts are available to Store Manager rank and above."});
+   if(shiftType==="Recruitment Shift"&&access.isStaffingAspirantOrAbove!==true)return send(res,403,{error:"Recruitment Shifts are available to Staffing Aspirant rank and above."});
+   const shiftDate=clean(body.shiftDate,10),timeSlot=clean(body.timeSlot,80);
    const offset=Number(body.timezoneOffsetMinutes);const localNow=new Date(Date.now()-(Number.isFinite(offset)?offset:0)*60000);const today=localNow.toISOString().slice(0,10);
    if(!shiftType||shiftDate!==today||!timeSlot)return send(res,400,{error:"Choose Normal Shift or Recruitment Shift, the current date, and a time slot."});
    const recent=await request("management_shift_logs?select=id,shift_date,time_slot,created_at,status&host_id=eq."+encodeURIComponent(userId)+"&order=created_at.desc&limit=30");

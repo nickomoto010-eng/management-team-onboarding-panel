@@ -63,7 +63,7 @@ module.exports=async function(req,res){
     error:tokens.error||"unknown",
     description:tokens.error_description||tokens.message||""
    });
-   return fail("Roblox returned the sign-in code, but Vercel could not exchange it ("+(tokens.error||tokenResponse.status)+"). Check the Client ID, Client Secret if required, and exact Redirect URI.");
+   return fail("Roblox token exchange failed ("+(tokens.error||tokenResponse.status)+"): "+String(tokens.error_description||tokens.message||"No additional details returned by Roblox.")+". Start a fresh sign-in; authorization codes expire quickly and can only be used once.");
   }
 
   const profile=await roblox("/userinfo",{

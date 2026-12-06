@@ -97,7 +97,7 @@ async function getGroupAccess(userId){
  const assistantRank=Number(assistant?.rank),directorRank=Number(director?.rank);
  const hasValidMrThreshold=Number.isFinite(memberRank)&&Number.isFinite(assistantRank)&&Number.isFinite(directorRank)&&assistantRank<=directorRank;
  const presidentialRoles=new Set(["vice president","president","vice chairman","chairman","store chairman","chief executive officer","chief administrative officer","chief operating officer"]);
- const hrDashboardRoles=new Set(["senior executive staffing","staffing department"]);
+ const hrDashboardRoles=new Set(["staffing department","staffing lead","staffing co-lead","senior executive","senior executive staffing"]);
  const memberRoleNames=new Set([normalizedRole,...uniqueRoles.map(role=>String(role.name||"").trim().toLowerCase())]);
  const isPresidentOrAbove=[...presidentialRoles].some(name=>memberRoleNames.has(name));
  const isPresidential=isPresidentOrAbove;

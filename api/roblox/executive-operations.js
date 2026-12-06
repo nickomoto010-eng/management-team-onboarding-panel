@@ -88,18 +88,29 @@ module.exports=async function(req,res){
   }
   if(action==="shift_decision"){
    if(!isHr&&!isPresident&&access.isPresidential!==true)return send(res,403,{error:"Verified HR or Presidential access is required to review shift claims."});
-   const id=Number(body.shiftId),status=body.status==="Approved"?"Approved":body.status==="Denied"?"Denied":"";
+   const id=Number(body.shiftId),status=body.status==="Approved"?"Approved":body.status==="Denied"?"Denied":"";const nextStatus=status==="Approved"?"To be hosted":status;
    const note=clean(body.reviewNote,500);
    if(!Number.isInteger(id)||id<1||!status)return send(res,400,{error:"A valid shift and approval decision are required."});
    const query=new URLSearchParams({id:"eq."+id,status:"eq.Claimed",select:"*"});
    const found=await request("management_shift_logs?"+query.toString());
    if(!Array.isArray(found)||!found.length)return send(res,409,{error:"This shift claim is no longer pending or could not be found. Refresh the shift list."});
    const shift=found[0];
-   const details=[clean(shift.details,350),status+" by "+userName+" ("+access.roleName+")"+(note?" · "+note:"")].filter(Boolean).join(" | ").slice(0,500);
-   const updated=await request("management_shift_logs?"+query.toString(),{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({status,details})});
+   const details=[clean(shift.details,350),nextStatus+" by "+userName+" ("+access.roleName+")"+(note?" · "+note:"")].filter(Boolean).join(" | ").slice(0,500);
+   const updated=await request("management_shift_logs?"+query.toString(),{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({status:nextStatus,details})});
    if(!Array.isArray(updated)||!updated.length)return send(res,409,{error:"This shift claim was already reviewed. Refresh the list."});
    const item=updated[0];
-   await writeLog("Shift claim "+status.toLowerCase(),"Management",item.host_name,status,item.shift_type+" · "+item.shift_date+" · "+item.time_slot+" · Reviewed by "+userName);
+   await writeLog("Shift claim "+(status==="Approved"?"approved":"denied"),"Management",item.host_name,nextStatus,item.shift_type+" · "+item.shift_date+" · "+item.time_slot+" · Reviewed by "+userName);
+   return send(res,200,{shift:item});
+  }
+  if(action==="shift_status"){
+   if(!isHr&&!isPresident&&access.isPresidential!==true)return send(res,403,{error:"Verified HR or Presidential access is required to update shift status."});
+   const id=Number(body.shiftId),status=["To be hosted","Hosting","Concluded"].includes(body.status)?body.status:"";
+   if(!Number.isInteger(id)||id<1||!status)return send(res,400,{error:"Choose a valid shift and status."});
+   const query=new URLSearchParams({id:"eq."+id,status:"in.(To be hosted,Hosting,Concluded)",select:"*"});
+   const updated=await request("management_shift_logs?"+query.toString(),{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({status,details:clean(body.note,500)||undefined})});
+   if(!Array.isArray(updated)||!updated.length)return send(res,409,{error:"Only approved shifts can have their hosting status changed. Refresh the list."});
+   const item=updated[0];
+   await writeLog("Shift status updated","Management",item.host_name,status,item.shift_type+" · "+item.shift_date+" · "+item.time_slot+" · Updated by "+userName);
    return send(res,200,{shift:item});
   }
   if(action==="shift_role_claim"){
@@ -114,7 +125,7 @@ module.exports=async function(req,res){
    const shift=Array.isArray(lookup)?lookup[0]:null;
    if(!shift)return send(res,404,{error:"That shift could not be found."});
    if(String(shift.host_id)===userId)return send(res,403,{error:"The shift host cannot claim their own supporting role."});
-   if(role==="co_host"&&shift.status!=="Approved")return send(res,403,{error:"Co-host claims are available only after the shift has been approved."});
+   if(role==="co_host"&&!["Approved","To be hosted","Hosting"].includes(shift.status))return send(res,403,{error:"Co-host claims are available only after the shift has been approved."});
    if(shift[role])return send(res,409,{error:"That shift role has already been claimed."});
    const slotStart=String(shift.time_slot||"").match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
    if(!slotStart||!/^\d{4}-\d{2}-\d{2}$/.test(String(shift.shift_date||"")))return send(res,400,{error:"This shift has an invalid date or time slot."});
@@ -167,28 +178,6 @@ module.exports=async function(req,res){
    const item=Array.isArray(saved)?saved[0]:saved;
    await writeLog("MR request submitted","MR",userName,"Pending",type+" · "+startDate+" to "+endDate+" · "+reason);
    return send(res,201,{request:item});
-  }
-  if(action==="shift_log"){
-   if(access.isStoreManagerOrAbove!==true)return send(res,403,{error:"Store Manager rank or above is required to record a hosted shift."});
-   const shiftType=clean(body.shiftType,80),shiftDate=clean(body.shiftDate,10),timeSlot=clean(body.timeSlot,80);
-   if(!shiftType||!/^\d{4}-\d{2}-\d{2}$/.test(shiftDate)||!timeSlot)return send(res,400,{error:"Shift type, date, and time slot are required."});
-   const offset=Number(body.timezoneOffsetMinutes);const localNow=new Date(Date.now()-(Number.isFinite(offset)?offset:0)*60000);const today=localNow.toISOString().slice(0,10);
-   if(shiftDate!==today)return send(res,400,{error:"Hosted shifts can only be recorded for today. Check your device date and try again."});
-   const previous=await request("management_shift_logs?select=id,created_at&host_id=eq."+encodeURIComponent(userId)+"&status=eq.Hosted&order=created_at.desc&limit=1");
-   const lastHosted=Array.isArray(previous)?previous[0]:null;
-   if(lastHosted?.created_at){
-    const elapsed=Date.now()-new Date(lastHosted.created_at).getTime();
-    const cooldown=90*60*1000;
-    if(Number.isFinite(elapsed)&&elapsed<cooldown){
-     const minutes=Math.ceil((cooldown-elapsed)/60000);
-     return send(res,429,{error:"You can host another shift in about "+minutes+" minute(s). A 90-minute gap is required between hosted shifts."});
-    }
-   }
-   const row={host_id:userId,host_name:userName,host_role:access.roleName,shift_type:shiftType,shift_date:shiftDate,time_slot:timeSlot,co_host:"",overseer:"",status:"Hosted",details:clean(body.details,500),created_at:new Date().toISOString()};
-   const saved=await request("management_shift_logs",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(row)});
-   const item=Array.isArray(saved)?saved[0]:saved;
-   await writeLog("Shift hosted","MR",userName,"Recorded",shiftType+" · "+shiftDate+" · "+timeSlot+(row.co_host?" · Co-host: "+row.co_host:"")+(row.overseer?" · Overseer: "+row.overseer:""));
-   return send(res,201,{shift:item});
   }
   if(action==="decision"){
    if(!isPresident)return send(res,403,{error:"President rank and above is required to approve or deny MR requests."});

@@ -65,7 +65,7 @@ async function getGroupAccess(userId){
  const memberships=membershipData.data;
  const membership=memberships.find(item=>String(item.group?.id??item.groupId??item.id??"")===groupId);
  if(!membership){
-  return {id:groupId,name:"Random Supermarket",verified:false,isStaff:false,isManagement:false,isHrOrAbove:false,isMr:false,isHr:false,isPresidential:false,isPresidentOrAbove:false,roleName:"Not a group member"};
+  return {id:groupId,name:"Random Supermarket",verified:false,isGroupMember:false,isStaff:false,isManagement:false,isHrOrAbove:false,isMr:false,isHr:false,isPresidential:false,isPresidentOrAbove:false,roleName:"Not a group member"};
  }
  // Roblox group memberships can return a single legacy role or a multi-role array.
  const roleCandidates=[];
@@ -95,20 +95,23 @@ async function getGroupAccess(userId){
  const assistant=findRole("Store Assistant");
  const director=findRole("Store Director");
  const assistantRank=Number(assistant?.rank),directorRank=Number(director?.rank);
- const hasValidMrThreshold=Number.isFinite(memberRank)&&Number.isFinite(assistantRank)&&Number.isFinite(directorRank)&&assistantRank<=directorRank;
+ const hasValidMrThreshold=Number.isFinite(assistantRank)&&Number.isFinite(directorRank)&&assistantRank!==directorRank;
+ const mrMinRank=hasValidMrThreshold?Math.min(assistantRank,directorRank):null;
+ const mrMaxRank=hasValidMrThreshold?Math.max(assistantRank,directorRank):null;
  const presidentialRoles=new Set(["vice president","president","vice chairman","chairman","store chairman","chief executive officer","chief administrative officer","chief operating officer"]);
  const hrDashboardRoles=new Set(["staffing department","staffing lead","staffing co-lead","senior executive","senior executive staffing"]);
  const memberRoleNames=new Set([normalizedRole,...uniqueRoles.map(role=>String(role.name||"").trim().toLowerCase())]);
  const isPresidentOrAbove=[...presidentialRoles].some(name=>memberRoleNames.has(name));
  const isPresidential=isPresidentOrAbove;
- const isMr=hasValidMrThreshold&&uniqueRoles.some(role=>{const rank=Number(role.rank);return Number.isFinite(rank)&&rank>=assistantRank&&rank<=directorRank;});
+ const isMr=uniqueRoles.some(role=>{const rank=Number(role.rank);const name=String(role.name||"").trim().toLowerCase();return name==="store assistant"||name==="store director"||(hasValidMrThreshold&&Number.isFinite(rank)&&rank>=mrMinRank&&rank<=mrMaxRank);});
  const isHr=[...hrDashboardRoles].some(name=>memberRoleNames.has(name));
  // A confirmed member of this group may enter the staff portal. Individual
  // dashboard permissions remain separately restricted by isMr/isHr/isPresidential.
  return {
   id:groupId,
   name:"Random Supermarket",
-  verified:true,
+  verified:isMr||isHr||isPresidential,
+  isGroupMember:true,
   isMr,
   isHr,
   isPresidential,

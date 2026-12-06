@@ -96,6 +96,10 @@ async function getGroupAccess(userId){
  const storeManager=findRole("Store Manager");
  const director=findRole("Store Director");
  const staffingAspirant=findRole("Staffing Aspirant");
+ const staffingColead=findRole("Staffing Co-lead")||findRole("Staffing Co Lead");
+ const staffingColeadRank=Number(staffingColead?.rank);
+ const isStaffingColeadOrAbove=Number.isFinite(staffingColeadRank)&&uniqueRoles.some(role=>Number.isFinite(Number(role.rank))&&Number(role.rank)>=staffingColeadRank);
+
  const assistantRank=Number(assistant?.rank),storeManagerRank=Number(storeManager?.rank),staffingAspirantRank=Number(staffingAspirant?.rank),directorRank=Number(director?.rank);
  const hasValidMrThreshold=Number.isFinite(assistantRank)&&Number.isFinite(directorRank)&&assistantRank!==directorRank;
  const mrMinRank=hasValidMrThreshold?Math.min(assistantRank,directorRank):null;
@@ -125,6 +129,7 @@ async function getGroupAccess(userId){
   isStoreAssistantOrAbove:Number.isFinite(assistantRank)&&uniqueRoles.some(role=>Number.isFinite(Number(role.rank))&&Number(role.rank)>=assistantRank),
   isStoreManagerOrAbove:Number.isFinite(storeManagerRank)&&uniqueRoles.some(role=>Number.isFinite(Number(role.rank))&&Number(role.rank)>=storeManagerRank),
   isStaffingAspirantOrAbove:Number.isFinite(staffingAspirantRank)&&uniqueRoles.some(role=>Number.isFinite(Number(role.rank))&&Number(role.rank)>=staffingAspirantRank),
+  isStaffingColeadOrAbove:isStaffingColeadOrAbove||isPresidential,
   roles:uniqueRoles.map(role=>({id:role.id??null,name:String(role.name||"").trim(),rank:Number.isFinite(Number(role.rank))?Number(role.rank):null}))
  };
 }

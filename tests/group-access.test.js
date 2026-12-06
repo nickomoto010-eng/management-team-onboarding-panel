@@ -1,0 +1,76 @@
+"use strict";
+const assert = require("node:assert/strict");
+const { getGroupAccess } = require("../api/_lib/roblox");
+
+process.env.SESSION_SECRET = "local-test-secret-do-not-use-in-production";
+
+function response(data, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: { get: () => null },
+    json: async () => data,
+  };
+}
+
+async function runCase({ memberRole, groupRoles, isMember = true }) {
+  global.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes("/v2/users/12345/groups/roles")) {
+      return response({ data: isMember ? [{
+        group: { id: 188626462, name: "Random Supermarket" },
+        roles: memberRole ? [memberRole] : [],
+      }] : [] });
+    }
+    if (url.includes("/v1/groups/188626462/roles")) {
+      return response({ roles: groupRoles });
+    }
+    throw new Error("Unexpected mocked Roblox request: " + url);
+  };
+  return getGroupAccess("12345");
+}
+
+(async () => {
+  const reversedRanks = await runCase({
+    memberRole: { id: 7, name: "MR Manager", rank: 150 },
+    groupRoles: [
+      { id: 1, name: "Store Assistant", rank: 200 },
+      { id: 2, name: "Store Director", rank: 100 },
+    ],
+  });
+  assert.equal(reversedRanks.isMr, true, "MR access should work when rank thresholds are reversed");
+  assert.equal(reversedRanks.verified, true, "verified staff should be allowed into the portal");
+
+  const nonStaff = await runCase({
+    memberRole: { id: 3, name: "Customer", rank: 5 },
+    groupRoles: [
+      { id: 1, name: "Store Assistant", rank: 10 },
+      { id: 2, name: "Store Director", rank: 100 },
+    ],
+  });
+  assert.equal(nonStaff.isGroupMember, true, "non-staff group membership should still be identified");
+  assert.equal(nonStaff.verified, false, "ordinary group members must not pass staff verification");
+  assert.equal(nonStaff.isStaff, false);
+
+  const president = await runCase({
+    memberRole: { id: 4, name: "President", rank: 255 },
+    groupRoles: [
+      { id: 1, name: "Store Assistant", rank: 10 },
+      { id: 2, name: "Store Director", rank: 100 },
+    ],
+  });
+  assert.equal(president.isPresidential, true);
+  assert.equal(president.verified, true);
+
+  const notMember = await runCase({ isMember: false, groupRoles: [] });
+  assert.equal(notMember.isGroupMember, false);
+  assert.equal(notMember.verified, false);
+
+  console.log("PASS group access: reversed rank thresholds");
+  console.log("PASS group access: non-staff group member denied");
+  console.log("PASS group access: Presidential role allowed");
+  console.log("PASS group access: non-member denied");
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

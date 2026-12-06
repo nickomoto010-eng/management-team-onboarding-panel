@@ -57,7 +57,7 @@ module.exports=async function handler(req,res){
         const page=await get(url);
         for(const item of page.data||[]){
           const user=item.user||item,id=String(user.userId||user.id||"");
-          if(/^\\d+$/.test(id)&&!people.has(id))people.set(id,{id,username:user.username||"Roblox User",displayName:user.displayName||user.username||"Roblox User",role:role.name});
+          if(/^\d+$/.test(id)&&!people.has(id))people.set(id,{id,username:user.username||"Roblox User",displayName:user.displayName||user.username||"Roblox User",role:role.name});
         }
         cursor=page.nextPageCursor||"";pageCount++;
         if(pageCount>100)throw new Error("Too many pages returned for "+role.name+".");

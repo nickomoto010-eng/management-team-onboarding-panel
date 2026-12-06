@@ -4,7 +4,7 @@ module.exports=async function(req,res){
  if(req.method!=="POST")return res.status(405).json({error:"Method not allowed"});
  try{
   res.setHeader("Cache-Control","no-store");
-  const clientId=required("ROBLOX_CLIENT_ID");
+  const clientId=required("ROBLOX_CLIENT_ID").trim();
   const callbackUrl=redirectUri();
   const state=crypto.randomBytes(24).toString("hex");
   const verifier=crypto.randomBytes(32).toString("base64url");

@@ -16,7 +16,7 @@ module.exports=async function(req,res){
   const isMr=access.isMr===true;
   const isHr=access.isHr===true||access.isHrOrAbove===true;
   const isManagementMember=isMr||isHr||access.isPresidential===true||isPresident;
-  if(req.method==="GET"&&!isPresident&&!isMr&&!isHr&&access.isPresidential!==true)return send(res,403,{error:"This operations feed is available to verified MR, HR, and Presidential members."});
+  if(req.method==="GET"&&!isPresident&&!isMr&&!isHr&&access.isPresidential!==true&&access.isStaffingAspirantOrAbove!==true)return send(res,403,{error:"Verified management or Staffing Aspirant rank and above is required for the shift workspace."});
   const base=required("SUPABASE_URL").replace(/\/+$/,"");
   const key=required("SUPABASE_SERVICE_ROLE_KEY");
   const headers={apikey:key,Authorization:"Bearer "+key,Accept:"application/json","Content-Type":"application/json"};
@@ -144,7 +144,7 @@ module.exports=async function(req,res){
    return send(res,201,{request:item});
   }
   if(action==="shift_log"){
-   if(!isManagementMember)return send(res,403,{error:"Verified MR, HR, or Presidential membership is required to host a shift."});
+   if(access.isStoreManagerOrAbove!==true)return send(res,403,{error:"Store Manager rank or above is required to record a hosted shift."});
    const shiftType=clean(body.shiftType,80),shiftDate=clean(body.shiftDate,10),timeSlot=clean(body.timeSlot,80);
    if(!shiftType||!/^\d{4}-\d{2}-\d{2}$/.test(shiftDate)||!timeSlot)return send(res,400,{error:"Shift type, date, and time slot are required."});
    const offset=Number(body.timezoneOffsetMinutes);const localNow=new Date(Date.now()-(Number.isFinite(offset)?offset:0)*60000);const today=localNow.toISOString().slice(0,10);

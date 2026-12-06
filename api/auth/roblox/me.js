@@ -30,8 +30,16 @@ module.exports=async function(req,res){
  };
  if(groupResult.status==="fulfilled"){
   const group=groupResult.value;
-  const accessMessage=group.verified?"":group.isGroupMember?"Your Roblox account is in Random Supermarket, but the current role ("+String(group.roleName||"unknown")+") is not approved for management portal access.":"This Roblox account is not a member of Random Supermarket.";
-  return res.status(200).json({authenticated:true,profile,accessTokenExpiresAt:session.expiresAt,group,...(accessMessage?{error:accessMessage}:{})});
+  if(!group.verified){
+   // A successful Roblox lookup confirmed that this account no longer has
+   // an approved group role. Revoke the persistent portal session immediately.
+   clearCookie(res,"mtp_session");
+   const reason=group.isGroupMember
+    ?"Your Random Supermarket rank ("+String(group.roleName||"unknown")+") is no longer approved for portal access. Your saved portal session has been revoked."
+    :"This Roblox account is no longer a member of Random Supermarket. Your saved portal session has been revoked.";
+   return res.status(401).json({authenticated:false,accessRevoked:true,error:reason,group});
+  }
+  return res.status(200).json({authenticated:true,profile,accessTokenExpiresAt:session.expiresAt,group});
  }
  const error=groupResult.reason;
  console.error("Roblox group verification failed:",error);

@@ -77,7 +77,7 @@ module.exports=async function(req,res){
    const hrEntries=hrAudit.map(item=>({id:"hr-"+item.id,actor_id:item.actor_user_id,actor_name:item.actor_username,actor_role:item.actor_role,event_type:item.action,target:item.application_id,department:"HR",status:"Recorded",details:JSON.stringify(item.details||{}),created_at:item.created_at}));
    const voteEntries=hrVotes.map(item=>({id:"vote-"+item.id,actor_id:item.reviewer_user_id,actor_name:item.reviewer_username,actor_role:item.reviewer_role,event_type:"Application vote · "+item.vote,target:item.application_id,department:"HR",status:item.vote==="approve"?"Accepted vote":"Rejected vote",details:"HR application review vote recorded.",created_at:item.created_at}));
    const combinedLogs=[...logs,...legacyAudit.map(item=>({...item,department:"Presidential",status:"Recorded"})),...hrEntries,...voteEntries].sort((x,y)=>new Date(y.created_at)-new Date(x.created_at)).slice(0,300);
-   return send(res,200,{logs:combinedLogs,requests,shifts,applications,quotas,hrLoas,canReviewHrLoa:false,viewerRole:access.roleName,warnings:missingTables});
+   return send(res,200,{logs:combinedLogs,requests,shifts,applications,quotas,hrLoas,canReviewHrLoa:isPresident,viewerRole:access.roleName,warnings:missingTables});
   }
   const body=bodyObject(req.body),action=clean(body.action,40);
   if(action==="shift_claim"){

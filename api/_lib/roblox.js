@@ -93,8 +93,10 @@ async function getGroupAccess(userId){
  }catch(error){console.warn("Roblox role metadata unavailable; using the returned membership roles:",error.message);}
  const findRole=name=>roles.find(role=>String(role.name||"").trim().toLowerCase()===name.toLowerCase());
  const assistant=findRole("Store Assistant");
+ const storeManager=findRole("Store Manager");
  const director=findRole("Store Director");
- const assistantRank=Number(assistant?.rank),directorRank=Number(director?.rank);
+ const staffingAspirant=findRole("Staffing Aspirant");
+ const assistantRank=Number(assistant?.rank),storeManagerRank=Number(storeManager?.rank),staffingAspirantRank=Number(staffingAspirant?.rank),directorRank=Number(director?.rank);
  const hasValidMrThreshold=Number.isFinite(assistantRank)&&Number.isFinite(directorRank)&&assistantRank!==directorRank;
  const mrMinRank=hasValidMrThreshold?Math.min(assistantRank,directorRank):null;
  const mrMaxRank=hasValidMrThreshold?Math.max(assistantRank,directorRank):null;
@@ -120,6 +122,9 @@ async function getGroupAccess(userId){
   isHrOrAbove:isHr||isPresidential,
   roleName,
   rank:Number.isFinite(memberRank)?memberRank:null,
+  isStoreAssistantOrAbove:Number.isFinite(assistantRank)&&Number.isFinite(memberRank)&&memberRank>=assistantRank,
+  isStoreManagerOrAbove:Number.isFinite(storeManagerRank)&&Number.isFinite(memberRank)&&memberRank>=storeManagerRank,
+  isStaffingAspirantOrAbove:Number.isFinite(staffingAspirantRank)&&Number.isFinite(memberRank)&&memberRank>=staffingAspirantRank,
   roles:uniqueRoles.map(role=>({id:role.id??null,name:String(role.name||"").trim(),rank:Number.isFinite(Number(role.rank))?Number(role.rank):null}))
  };
 }

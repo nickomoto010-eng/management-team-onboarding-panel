@@ -32,13 +32,13 @@ async function runCase({ memberRole, groupRoles, isMember = true }) {
 
 (async () => {
   const reversedRanks = await runCase({
-    memberRole: { id: 7, name: "MR Manager", rank: 150 },
+    memberRole: { id: 7, name: "MR Manager", rank: 16 },
     groupRoles: [
-      { id: 1, name: "Store Assistant", rank: 200 },
-      { id: 2, name: "Store Director", rank: 100 },
+      { id: 1, name: "Store Assistant", rank: 18 },
+      { id: 2, name: "Store Director", rank: 15 },
     ],
   });
-  assert.equal(reversedRanks.isMr, true, "MR access should work when rank thresholds are reversed");
+  assert.equal(reversedRanks.isMr, true, "MR access should work when Store Assistant is rank 18 and Store Director is rank 15");
   assert.equal(reversedRanks.verified, true, "verified staff should be allowed into the portal");
 
   const nonStaff = await runCase({
@@ -62,6 +62,19 @@ async function runCase({ memberRole, groupRoles, isMember = true }) {
   assert.equal(president.isPresidential, true);
   assert.equal(president.verified, true);
 
+  const staffingCoLead = await runCase({
+    memberRole: { id: 5, name: "Staffing Co lead", rank: 37 },
+    groupRoles: [{ id: 1, name: "Store Assistant", rank: 18 }, { id: 2, name: "Store Director", rank: 15 }],
+  });
+  assert.equal(staffingCoLead.isHr, true, "The live group role Staffing Co lead must be recognized");
+  assert.equal(staffingCoLead.verified, true);
+
+  const chiefOperations = await runCase({
+    memberRole: { id: 6, name: "Chief Operations Officer", rank: 6 },
+    groupRoles: [{ id: 1, name: "Store Assistant", rank: 18 }, { id: 2, name: "Store Director", rank: 15 }],
+  });
+  assert.equal(chiefOperations.isPresidential, true, "The live group role Chief Operations Officer must be recognized");
+
   const notMember = await runCase({ isMember: false, groupRoles: [] });
   assert.equal(notMember.isGroupMember, false);
   assert.equal(notMember.verified, false);
@@ -70,6 +83,8 @@ async function runCase({ memberRole, groupRoles, isMember = true }) {
   console.log("PASS group access: non-staff group member denied");
   console.log("PASS group access: Presidential role allowed");
   console.log("PASS group access: non-member denied");
+  console.log("PASS group access: Staffing Co lead recognized");
+  console.log("PASS group access: Chief Operations Officer recognized");
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;

@@ -90,7 +90,7 @@ module.exports=async function(req,res){
    expiresAt:Date.now()+Math.min(Number(tokens.expires_in||900),3600)*1000
   };
 
-  cookie(res,"mtp_session",encrypt(session),60*60*24*7);
+  cookie(res,"mtp_session",encrypt(session),60*60*24*30);
   clearCookie(res,"mtp_oauth");
   return res.redirect(302,"/?roblox=connected");
  }catch(error){

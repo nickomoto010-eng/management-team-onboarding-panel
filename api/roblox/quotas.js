@@ -38,7 +38,7 @@ module.exports=async function(req,res){
   }
   const record={
    user_id:String(session.profile.id),
-   username:String(session.profile.name||session.profile.username||"Roblox User").slice(0,64),
+   username:String(session.profile.displayName||session.profile.username||"Roblox User").slice(0,64),
    role_name:access.roleName,
    quota_week:quotaWeek,
    normal_progress:normal,

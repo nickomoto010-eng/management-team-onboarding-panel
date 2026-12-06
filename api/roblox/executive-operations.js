@@ -122,8 +122,7 @@ module.exports=async function(req,res){
    const [year,month,day]=shift.shift_date.split("-").map(Number);
    const startsAt=Date.UTC(year,month-1,day,hour,minute)+offsetMinutes*60000;
    const now=Date.now();
-   if(now<startsAt-10*60*1000)return send(res,403,{error:"Role claims open 10 minutes before the shift starts."});
-   if(now>=startsAt)return send(res,403,{error:"Role claims are locked once the shift starts."});
+   if(now>=startsAt)return send(res,403,{error:"Supporting roles can no longer be claimed once the shift starts."});
    const claimQuery=new URLSearchParams({id:"eq."+shiftId,host_id:"neq."+userId,[role]:"eq.",select:"id,host_id,host_name,shift_type,shift_date,time_slot,co_host,overseer"});
    const claimed=await request("management_shift_logs?"+claimQuery.toString(),{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({[role]:userName})});
    if(!Array.isArray(claimed)||!claimed.length)return send(res,409,{error:"That shift role was just claimed. Refresh the shift list."});

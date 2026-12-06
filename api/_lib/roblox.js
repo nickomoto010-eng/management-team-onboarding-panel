@@ -111,20 +111,20 @@ async function getGroupAccess(userId){
  return {
   id:groupId,
   name:"Random Supermarket",
-  verified:isMr||isHr||isPresidential,
+  verified:isMr||isHr||isPresidential||(Number.isFinite(staffingAspirantRank)&&uniqueRoles.some(role=>Number.isFinite(Number(role.rank))&&Number(role.rank)>=staffingAspirantRank)),
   isGroupMember:true,
   isMr,
   isHr,
   isPresidential,
   isPresidentOrAbove,
-  isStaff:isMr||isHr||isPresidential,
+  isStaff:isMr||isHr||isPresidential||(Number.isFinite(staffingAspirantRank)&&uniqueRoles.some(role=>Number.isFinite(Number(role.rank))&&Number(role.rank)>=staffingAspirantRank)),
   isManagement:isMr||isPresidential,
   isHrOrAbove:isHr||isPresidential,
   roleName,
   rank:Number.isFinite(memberRank)?memberRank:null,
-  isStoreAssistantOrAbove:Number.isFinite(assistantRank)&&Number.isFinite(memberRank)&&memberRank>=assistantRank,
-  isStoreManagerOrAbove:Number.isFinite(storeManagerRank)&&Number.isFinite(memberRank)&&memberRank>=storeManagerRank,
-  isStaffingAspirantOrAbove:Number.isFinite(staffingAspirantRank)&&Number.isFinite(memberRank)&&memberRank>=staffingAspirantRank,
+  isStoreAssistantOrAbove:Number.isFinite(assistantRank)&&uniqueRoles.some(role=>Number.isFinite(Number(role.rank))&&Number(role.rank)>=assistantRank),
+  isStoreManagerOrAbove:Number.isFinite(storeManagerRank)&&uniqueRoles.some(role=>Number.isFinite(Number(role.rank))&&Number(role.rank)>=storeManagerRank),
+  isStaffingAspirantOrAbove:Number.isFinite(staffingAspirantRank)&&uniqueRoles.some(role=>Number.isFinite(Number(role.rank))&&Number(role.rank)>=staffingAspirantRank),
   roles:uniqueRoles.map(role=>({id:role.id??null,name:String(role.name||"").trim(),rank:Number.isFinite(Number(role.rank))?Number(role.rank):null}))
  };
 }

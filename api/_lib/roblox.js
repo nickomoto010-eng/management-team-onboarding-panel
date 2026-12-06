@@ -113,7 +113,7 @@ async function getGroupAccess(userId){
   isHr,
   isPresidential,
   isPresidentOrAbove,
-  isStaff:true,
+  isStaff:isMr||isHr||isPresidential,
   isManagement:isMr||isPresidential,
   isHrOrAbove:isHr||isPresidential,
   roleName,

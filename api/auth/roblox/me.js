@@ -29,7 +29,9 @@ module.exports=async function(req,res){
   avatarHeadshotUrl:avatarHeadshotUrl||session.profile.avatar||null
  };
  if(groupResult.status==="fulfilled"){
-  return res.status(200).json({authenticated:true,profile,accessTokenExpiresAt:session.expiresAt,group:groupResult.value});
+  const group=groupResult.value;
+  const accessMessage=group.verified?"":group.isGroupMember?"Your Roblox account is in Random Supermarket, but the current role ("+String(group.roleName||"unknown")+") is not approved for management portal access.":"This Roblox account is not a member of Random Supermarket.";
+  return res.status(200).json({authenticated:true,profile,accessTokenExpiresAt:session.expiresAt,group,...(accessMessage?{error:accessMessage}:{})});
  }
  const error=groupResult.reason;
  console.error("Roblox group verification failed:",error);

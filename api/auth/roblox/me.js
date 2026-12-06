@@ -1,9 +1,11 @@
-const {cookies,decrypt,clearCookie,getGroupAccess}=require("../../_lib/roblox");
+const {cookies,decrypt,clearCookie,cookie,encrypt,getGroupAccess}=require("../../_lib/roblox");
 module.exports=async function(req,res){
  res.setHeader("Cache-Control","no-store");
  if(req.method!=="GET")return res.status(405).json({error:"Method not allowed"});
  const session=decrypt(cookies(req).mtp_session);
  if(!session||!session.profile){clearCookie(res,"mtp_session");return res.status(401).json({authenticated:false});}
+ // Sliding persistent login: renew the encrypted, HttpOnly session cookie for 30 days.
+ cookie(res,"mtp_session",encrypt(session),60*60*24*30);
  let avatarHeadshotUrl=null;
  let verifiedRobloxUser={};
  const userId=String(session.profile.id||"").trim();

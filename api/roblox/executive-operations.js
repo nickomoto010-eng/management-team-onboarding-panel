@@ -106,9 +106,13 @@ module.exports=async function(req,res){
    if(!isHr&&!isPresident&&access.isPresidential!==true)return send(res,403,{error:"Verified HR or Presidential access is required to update shift status."});
    const id=Number(body.shiftId),status=["To be hosted","Hosting","Concluded"].includes(body.status)?body.status:"";
    if(!Number.isInteger(id)||id<1||!status)return send(res,400,{error:"Choose a valid shift and status."});
-   const query=new URLSearchParams({id:"eq."+id,status:"in.(To be hosted,Hosting,Concluded)",select:"*"});
-   const updated=await request("management_shift_logs?"+query.toString(),{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({status,details:clean(body.note,500)||undefined})});
-   if(!Array.isArray(updated)||!updated.length)return send(res,409,{error:"Only approved shifts can have their hosting status changed. Refresh the list."});
+   const query=new URLSearchParams({id:"eq."+id,status:"in.(Approved,To be hosted,Hosting,Concluded)",select:"*"});
+   const found=await request("management_shift_logs?"+query.toString());
+   if(!Array.isArray(found)||!found.length)return send(res,409,{error:"Only approved shifts can have their hosting status changed. Refresh the list."});
+   const previous=found[0];
+   const details=[clean(previous.details,350),"Status set to "+status+" by "+userName+" ("+access.roleName+")"].filter(Boolean).join(" | ").slice(0,500);
+   const updated=await request("management_shift_logs?"+query.toString(),{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({status,details})});
+   if(!Array.isArray(updated)||!updated.length)return send(res,409,{error:"This shift was updated by someone else. Refresh the list."});
    const item=updated[0];
    await writeLog("Shift status updated","Management",item.host_name,status,item.shift_type+" · "+item.shift_date+" · "+item.time_slot+" · Updated by "+userName);
    return send(res,200,{shift:item});

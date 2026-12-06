@@ -11,7 +11,7 @@
 </style>
 </head>
 <body>
-<div id="root"><div class="login"><div class="brandmark">🛒</div><h1>Random Supermarket</h1><p>Loading your management workspace…</p></div></div>
+<div id="root"></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 (function(){
@@ -60,6 +60,7 @@ async function saveAudit(){const payload={eventType:$("#auditType").value,target
 async function loadData(refresh){try{const tasks=[];if(isMr()||isHr()||isPres())tasks.push(api("/api/roblox/quotas").then(d=>state.quota=d.records||[]));if(isMr()||isHr()||isPres())tasks.push(api("/api/roblox/executive-operations").then(d=>state.feed=d));if(isHr())tasks.push(api("/api/roblox/recruitment").then(d=>state.recruitment=d.applications||[]));if(isMr()||isHr()||isPres())tasks.push(api("/api/roblox/team").then(d=>state.team=d.members||[]).catch(e=>{console.warn("Team directory:",e.message);state.team=[]}));if(isPres())tasks.push(api("/api/roblox/presidential-logs").then(d=>{state.audit=d.logs||[];if(!state.feed.logs)state.feed.logs=state.audit}).catch(e=>console.warn("Audit log:",e.message)));await Promise.all(tasks);if($("#view"))renderPage()}catch(e){if(refresh)toast(e.message);else $("#view").insertAdjacentHTML("afterbegin",'<div class="notice error">'+esc(e.message)+'</div>')}}
 async function logout(){try{await api("/api/auth/roblox/logout",{method:"POST"});state.profile=null;state.group=null;loginView("You have been signed out.")}catch(e){toast(e.message)}}
 async function init(){const params=new URLSearchParams(location.search);if(params.get("roblox")==="error"){const reason=params.get("reason")||"Roblox sign-in could not be completed.";history.replaceState({},document.title,location.pathname);loginView(reason);return}try{const d=await withTimeout(api("/api/auth/roblox/me"),18000,"Roblox verification is taking too long. Your login has not been removed. Please retry.");if(!d.authenticated){loginView();return}state.profile=d.profile||{};state.group=d.group||{};if(!canEnter()){loginView("Your Roblox account is connected, but the current group role is not authorized for this management portal. Detected role: "+(state.group.roleName||"unverified")+".");return}if(params.get("roblox")==="connected")history.replaceState({},document.title,location.pathname);shell();await loadData(false)}catch(e){if(e&&e.status===401){loginView();return}loginView(e.message||"Could not verify your Roblox session.")}}
+loginView();
 init();
 })();
 </script>

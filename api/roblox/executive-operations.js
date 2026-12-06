@@ -82,9 +82,9 @@ module.exports=async function(req,res){
   const body=bodyObject(req.body),action=clean(body.action,40);
   if(action==="shift_claim"){
    if(access.isStoreManagerOrAbove!==true)return send(res,403,{error:"Store Manager rank or above is required to claim a shift."});
-   const shiftType=clean(body.shiftType,80),shiftDate=clean(body.shiftDate,10),timeSlot=clean(body.timeSlot,80);
+   const shiftType=body.shiftType==="Normal Shift"?"Normal Shift":body.shiftType==="Recruitment Shift"?"Recruitment Shift":"",shiftDate=clean(body.shiftDate,10),timeSlot=clean(body.timeSlot,80);
    const offset=Number(body.timezoneOffsetMinutes);const localNow=new Date(Date.now()-(Number.isFinite(offset)?offset:0)*60000);const today=localNow.toISOString().slice(0,10);
-   if(!shiftType||shiftDate!==today||!timeSlot)return send(res,400,{error:"Choose a valid shift type, current date, and time slot."});
+   if(!shiftType||shiftDate!==today||!timeSlot)return send(res,400,{error:"Choose Normal Shift or Recruitment Shift, the current date, and a time slot."});
    const recent=await request("management_shift_logs?select=id,shift_date,time_slot,created_at,status&host_id=eq."+encodeURIComponent(userId)+"&order=created_at.desc&limit=30");
    const lastClaim=(recent||[]).find(x=>x.status!=="Hosted");
    if(lastClaim&&Date.now()-new Date(lastClaim.created_at).getTime()<30*60*1000){const elapsed=Date.now()-new Date(lastClaim.created_at).getTime();const remaining=Math.ceil((30*60*1000-elapsed)/60000);return send(res,429,{error:"You can submit another shift claim in about "+remaining+" minute(s). A 30-minute claim cooldown applies."});}

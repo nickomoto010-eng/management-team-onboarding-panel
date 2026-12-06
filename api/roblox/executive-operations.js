@@ -70,13 +70,13 @@ module.exports=async function(req,res){
   }
   const body=bodyObject(req.body),action=clean(body.action,40);
   if(action==="shift_claim"){
-   if(!isManagementMember)return send(res,403,{error:"Verified MR, HR, or Presidential membership is required to claim a shift."});
+   if(access.isStoreManagerOrAbove!==true)return send(res,403,{error:"Store Manager rank or above is required to claim a shift."});
    const shiftType=clean(body.shiftType,80),shiftDate=clean(body.shiftDate,10),timeSlot=clean(body.timeSlot,80);
    const offset=Number(body.timezoneOffsetMinutes);const localNow=new Date(Date.now()-(Number.isFinite(offset)?offset:0)*60000);const today=localNow.toISOString().slice(0,10);
    if(!shiftType||shiftDate!==today||!timeSlot)return send(res,400,{error:"Choose a valid shift type, current date, and time slot."});
    const recent=await request("management_shift_logs?select=id,shift_date,time_slot,created_at,status&host_id=eq."+encodeURIComponent(userId)+"&order=created_at.desc&limit=30");
    const lastClaim=(recent||[]).find(x=>x.status!=="Hosted");
-   if(lastClaim&&Date.now()-new Date(lastClaim.created_at).getTime()<30*60*1000){const elapsed=Date.now()-new Date(lastClaim.created_at).getTime();const remaining=Math.ceil((30*60*1000-elapsed)/60000);return send(res,429,{error:"You can claim another shift in about "+remaining+" minute(s). The claim cooldown is 30 minutes."});}
+   if(lastClaim&&Date.now()-new Date(lastClaim.created_at).getTime()<90*60*1000){const elapsed=Date.now()-new Date(lastClaim.created_at).getTime();const remaining=Math.ceil((90*60*1000-elapsed)/60000);return send(res,429,{error:"You can claim another shift in about "+remaining+" minute(s). A 90-minute gap is required between shifts."});}
    if((recent||[]).some(x=>x.status==="Claimed"&&x.shift_date===shiftDate&&x.time_slot===timeSlot))return send(res,409,{error:"You already claimed this shift time slot."});
    const row={host_id:userId,host_name:userName,host_role:access.roleName,shift_type:shiftType,shift_date:shiftDate,time_slot:timeSlot,co_host:"",overseer:"",status:"Claimed",details:"Management shift claim submitted for HR oversight.",created_at:new Date().toISOString()};
    const saved=await request("management_shift_logs",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(row)});
@@ -104,14 +104,15 @@ module.exports=async function(req,res){
    const shiftId=Number(body.shiftId),role=body.role==="co_host"?"co_host":body.role==="overseer"?"overseer":"";
    if(!Number.isInteger(shiftId)||shiftId<1||!role)return send(res,400,{error:"Choose a valid shift and role."});
    const normalizedRole=String(access.roleName||"").trim().toLowerCase();
-   const canCoHost=isMr||isHr||normalizedRole==="staffing aspirant"||access.isPresidential===true||isPresident;
-   const canOversee=normalizedRole==="staffing aspirant"||normalizedRole==="store director";
-   if(role==="co_host"&&!canCoHost)return send(res,403,{error:"Co-hosting is available to verified MR members and above."});
-   if(role==="overseer"&&!canOversee)return send(res,403,{error:"Overseer is limited to Staffing Aspirant and Store Director."});
+   const canCoHost=access.isStoreAssistantOrAbove===true;
+   const canOversee=access.isStaffingAspirantOrAbove===true;
+   if(role==="co_host"&&!canCoHost)return send(res,403,{error:"Store Assistant rank or above is required to claim co-host."});
+   if(role==="overseer"&&!canOversee)return send(res,403,{error:"Staffing Aspirant rank or above is required to claim overseer."});
    const lookup=await request("management_shift_logs?select=id,host_id,host_name,shift_type,shift_date,time_slot,co_host,overseer,status&id=eq."+shiftId+"&limit=1");
    const shift=Array.isArray(lookup)?lookup[0]:null;
    if(!shift)return send(res,404,{error:"That shift could not be found."});
    if(String(shift.host_id)===userId)return send(res,403,{error:"The shift host cannot claim their own supporting role."});
+   if(role==="co_host"&&shift.status!=="Approved")return send(res,403,{error:"Co-host claims are available only after the shift has been approved."});
    if(shift[role])return send(res,409,{error:"That shift role has already been claimed."});
    const slotStart=String(shift.time_slot||"").match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
    if(!slotStart||!/^\d{4}-\d{2}-\d{2}$/.test(String(shift.shift_date||"")))return send(res,400,{error:"This shift has an invalid date or time slot."});
@@ -153,10 +154,10 @@ module.exports=async function(req,res){
    const lastHosted=Array.isArray(previous)?previous[0]:null;
    if(lastHosted?.created_at){
     const elapsed=Date.now()-new Date(lastHosted.created_at).getTime();
-    const cooldown=60*60*1000;
+    const cooldown=90*60*1000;
     if(Number.isFinite(elapsed)&&elapsed<cooldown){
      const minutes=Math.ceil((cooldown-elapsed)/60000);
-     return send(res,429,{error:"You can host another shift in about "+minutes+" minute(s). A 60-minute gap is required between hosted shifts."});
+     return send(res,429,{error:"You can host another shift in about "+minutes+" minute(s). A 90-minute gap is required between hosted shifts."});
     }
    }
    const row={host_id:userId,host_name:userName,host_role:access.roleName,shift_type:shiftType,shift_date:shiftDate,time_slot:timeSlot,co_host:"",overseer:"",status:"Hosted",details:clean(body.details,500),created_at:new Date().toISOString()};

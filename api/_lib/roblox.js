@@ -1,7 +1,7 @@
 const crypto = require("node:crypto");
 const OAUTH = "https://apis.roblox.com/oauth/v1";
 const GROUP_ID = "188626462";
-function required(name){const v=process.env[name];if(!v)throw new Error(name+" is not configured in Vercel.");return v;}
+function required(name){const v=process.env[name];if(!v)throw new Error(name+" is not configured in Vercel.");if(name==="SUPABASE_URL"){try{const url=new URL(String(v).trim());url.pathname=url.pathname.replace(/\\/rest\\/v1\\/?$/i,"").replace(/\\/+$/,"");url.search="";url.hash="";return url.toString().replace(/\\/$/,"");}catch{throw new Error("SUPABASE_URL must be the Supabase project URL, such as https://PROJECT.supabase.co (with or without /rest/v1).");}}return v;}
 function b64(v){return Buffer.from(v).toString("base64url");}
 function secret(){return required("SESSION_SECRET");}
 function sign(value){return crypto.createHmac("sha256",secret()).update(value).digest("base64url");}

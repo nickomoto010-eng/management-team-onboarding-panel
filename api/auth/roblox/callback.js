@@ -1,20 +1,44 @@
 const {cookies,unsign,roblox,cookie,clearCookie,encrypt}=require("../../_lib/roblox");
+
 module.exports=async function(req,res){
- if(req.method!=="GET")return res.status(405).send("Method not allowed");
- res.setHeader("Cache-Control","no-store");
- const fail=(message)=>{
+ if(req.method!=="GET"){
+  res.setHeader("Allow","GET");
+  return res.status(405).send("Method not allowed");
+ }
+
+ res.setHeader("Cache-Control","no-store, no-cache, must-revalidate, max-age=0");
+ res.setHeader("Pragma","no-cache");
+ res.setHeader("Referrer-Policy","no-referrer");
+
+ const fail=(reason)=>{
   clearCookie(res,"mtp_oauth");
-  return res.redirect(302,"/?roblox=error&reason="+encodeURIComponent(message||"Roblox sign-in failed. Please try again."));
+  console.warn("Roblox OAuth callback did not complete:",reason);
+  return res.redirect(302,"/?roblox=error&reason="+encodeURIComponent(reason));
  };
+
  try{
-  const params=new URLSearchParams(req.url.split("?")[1]||"");
-  const providerError=params.get("error_description")||params.get("error");
-  if(providerError)return fail(providerError);
-  const code=params.get("code"),state=params.get("state");
-  const oauth=unsign(cookies(req).mtp_oauth);
-  if(!code||!state||!oauth||state!==oauth.state||Number(oauth.expiresAt||0)<Date.now()){
-   return fail("Your Roblox sign-in session expired or could not be matched. Please start sign-in again.");
+  // Parse the callback from Vercel's request URL, without relying on req.query
+  // (which can differ between local and deployed serverless runtimes).
+  const callbackUrl=new URL(req.url||"/","https://callback.invalid");
+  const code=callbackUrl.searchParams.get("code");
+  const state=callbackUrl.searchParams.get("state");
+  const providerError=callbackUrl.searchParams.get("error");
+  const providerDescription=callbackUrl.searchParams.get("error_description");
+
+  if(providerError){
+   console.warn("Roblox OAuth provider returned an error:",providerError,providerDescription||"");
+   return fail("Roblox authorization was not completed ("+providerError+"). Please start sign-in again.");
   }
+
+  if(!code||!state)return fail("Roblox did not return the authorization code and state to Vercel. Check the exact OAuth redirect URL in Roblox and Vercel.");
+
+  const oauthCookie=cookies(req).mtp_oauth;
+  const oauth=unsign(oauthCookie);
+
+  if(!oauth)return fail("The sign-in session cookie did not return to Vercel. Please allow cookies and start sign-in again.");
+  if(state!==oauth.state)return fail("The Roblox sign-in state did not match this browser session. Start a fresh sign-in in the same browser.");
+  if(Number(oauth.expiresAt||0)<Date.now())return fail("The Roblox sign-in session expired. Please start again.");
+
   const tokenFields={
    grant_type:"authorization_code",
    client_id:String(oauth.clientId),
@@ -22,23 +46,31 @@ module.exports=async function(req,res){
    redirect_uri:String(oauth.redirectUri),
    code_verifier:String(oauth.verifier)
   };
-  // Confidential Roblox OAuth apps require their client secret at token exchange;
-  // public PKCE apps must keep this field absent.
+  // Include a secret only for confidential OAuth clients.
   if(process.env.ROBLOX_CLIENT_SECRET)tokenFields.client_secret=process.env.ROBLOX_CLIENT_SECRET;
-  const tokenBody=new URLSearchParams(tokenFields);
+
   const tokenResponse=await fetch("https://apis.roblox.com/oauth/v1/token",{
    method:"POST",
    headers:{"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"},
-   body:tokenBody.toString(),
+   body:new URLSearchParams(tokenFields).toString(),
    cache:"no-store"
   });
   const tokens=await tokenResponse.json().catch(()=>({}));
+
   if(!tokenResponse.ok||!tokens.access_token){
-   console.error("Roblox authorization-code exchange failed:",tokenResponse.status,tokens);
-   return fail(tokens.error_description||tokens.message||"Roblox could not exchange the authorization code. Please start a fresh sign-in.");
+   console.error("Roblox authorization-code exchange failed:",{
+    status:tokenResponse.status,
+    error:tokens.error||"unknown",
+    description:tokens.error_description||tokens.message||""
+   });
+   return fail("Roblox returned the sign-in code, but Vercel could not exchange it ("+(tokens.error||tokenResponse.status)+"). Check the Client ID, Client Secret if required, and exact Redirect URI.");
   }
-  const profile=await roblox("/userinfo",{headers:{Authorization:"Bearer "+tokens.access_token}});
-  if(!profile.sub)throw new Error("Roblox did not return a verified user ID.");
+
+  const profile=await roblox("/userinfo",{
+   headers:{Authorization:"Bearer "+tokens.access_token}
+  });
+  if(!profile.sub)return fail("Roblox sign-in completed, but Roblox did not return a verified account ID.");
+
   const session={
    profile:{
     id:String(profile.sub),
@@ -51,11 +83,12 @@ module.exports=async function(req,res){
    refreshToken:tokens.refresh_token||null,
    expiresAt:Date.now()+Math.min(Number(tokens.expires_in||900),3600)*1000
   };
+
   cookie(res,"mtp_session",encrypt(session),60*60*24*7);
   clearCookie(res,"mtp_oauth");
   return res.redirect(302,"/?roblox=connected");
  }catch(error){
-  console.error("Roblox OAuth callback failed:",error);
-  return fail(error.message||"Roblox sign-in could not be completed.");
+  console.error("Roblox OAuth callback exception:",error&&error.message?error.message:"Unknown callback error");
+  return fail("Vercel received the Roblox response but could not finish sign-in. Please try again; if it repeats, share the exact error shown on the page.");
  }
 };

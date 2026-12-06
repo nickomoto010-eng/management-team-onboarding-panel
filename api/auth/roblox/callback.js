@@ -46,8 +46,11 @@ module.exports=async function(req,res){
    redirect_uri:String(oauth.redirectUri),
    code_verifier:String(oauth.verifier)
   };
-  // This Roblox OAuth app is registered as a public client.
-  // Public clients use PKCE and must not send a client_secret.
+  // This endpoint runs on Vercel, so it can also support a confidential
+  // Roblox OAuth client. If a secret is configured, use it; otherwise use
+  // the public-client PKCE flow without a secret.
+  const clientSecret=String(process.env.ROBLOX_CLIENT_SECRET||"").trim();
+  if(clientSecret)tokenFields.client_secret=clientSecret;
 
   const tokenResponse=await fetch("https://apis.roblox.com/oauth/v1/token",{
    method:"POST",

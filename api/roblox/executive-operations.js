@@ -40,12 +40,21 @@ module.exports=async function(req,res){
   };
   if(req.method==="GET"){
    if(isHr&&!isPresident){
-    const hrLoas=await request("management_hr_loa_requests?select=*&"+(access.isStaffingColeadOrAbove===true?"":"requester_id=eq."+encodeURIComponent(userId)+"&")+"order=created_at.desc&limit=150");
-    const [shifts,quotas]=await Promise.all([
+    const [hrLoas,shifts,quotas,requests,logs,legacyAudit,hrAudit,hrVotes,applications]=await Promise.all([
+     request("management_hr_loa_requests?select=*&"+(access.isStaffingColeadOrAbove===true?"":"requester_id=eq."+encodeURIComponent(userId)+"&")+"order=created_at.desc&limit=150"),
      request("management_shift_logs?select=*&order=shift_date.desc,created_at.desc&limit=200"),
-     request("management_quota_records?select=user_id,username,role_name,quota_week,normal_progress,alternative_progress,updated_at&order=updated_at.desc&limit=500")
+     request("management_quota_records?select=user_id,username,role_name,quota_week,normal_progress,alternative_progress,updated_at&order=updated_at.desc&limit=500"),
+     request("management_mr_requests?select=*&order=created_at.desc&limit=150"),
+     request("management_activity_logs?select=*&order=created_at.desc&limit=150"),
+     request("presidential_audit_logs?select=id,actor_id,actor_name,actor_role,event_type,target,details,created_at&order=created_at.desc&limit=100"),
+     request("application_audit_logs?select=*&order=created_at.desc&limit=150"),
+     request("application_votes?select=*&order=created_at.desc&limit=200"),
+     request("applications?select=id,application_type,roblox_user_id,roblox_username,discord_username,status,created_at&order=created_at.desc&limit=200")
     ]);
-    return send(res,200,{shifts,quotas,hrLoas,canReviewHrLoa:access.isStaffingColeadOrAbove===true,viewerRole:access.roleName,warnings:missingTables});
+    const hrEntries=hrAudit.map(item=>({id:"hr-"+item.id,actor_id:item.actor_user_id,actor_name:item.actor_username,actor_role:item.actor_role,event_type:item.action,target:item.application_id,department:"HR",status:"Recorded",details:JSON.stringify(item.details||{}),created_at:item.created_at}));
+    const voteEntries=hrVotes.map(item=>({id:"vote-"+item.id,actor_id:item.reviewer_user_id,actor_name:item.reviewer_username,actor_role:item.reviewer_role,event_type:"Application vote · "+item.vote,target:item.application_id,department:"HR",status:item.vote==="approve"?"Accepted vote":"Rejected vote",details:"HR application review vote recorded.",created_at:item.created_at}));
+    const combinedLogs=[...logs,...legacyAudit.map(item=>({...item,department:"Presidential",status:"Recorded"})),...hrEntries,...voteEntries].sort((x,y)=>new Date(y.created_at)-new Date(x.created_at)).slice(0,300);
+    return send(res,200,{logs:combinedLogs,requests,shifts,quotas,hrLoas,applications,canReviewHrLoa:access.isStaffingColeadOrAbove===true,viewerRole:access.roleName,warnings:missingTables});
    }
    if(!isPresident){
     const [requests,shifts]=await Promise.all([

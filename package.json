@@ -3,6 +3,6 @@
   "version": "2.0.0",
   "private": true,
   "scripts": {
-    "test": "node tests/syntax-check.js"
+    "test": "node tests/syntax-check.js && node tests/group-access.test.js"
   }
 }

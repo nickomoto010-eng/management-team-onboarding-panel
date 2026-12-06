@@ -17,8 +17,6 @@ module.exports=async function(req,res){
  };
 
  try{
-  // Parse the callback from Vercel's request URL, without relying on req.query
-  // (which can differ between local and deployed serverless runtimes).
   const callbackUrl=new URL(req.url||"/","https://callback.invalid");
   const code=callbackUrl.searchParams.get("code");
   const state=callbackUrl.searchParams.get("state");
@@ -43,14 +41,17 @@ module.exports=async function(req,res){
    grant_type:"authorization_code",
    client_id:String(oauth.clientId),
    code,
-   redirect_uri:String(oauth.redirectUri),
-   code_verifier:String(oauth.verifier)
+   redirect_uri:String(oauth.redirectUri)
   };
-  // This endpoint runs on Vercel, so it can also support a confidential
-  // Roblox OAuth client. If a secret is configured, use it; otherwise use
-  // the public-client PKCE flow without a secret.
-  const clientSecret=String(process.env.ROBLOX_CLIENT_SECRET||"").trim();
-  if(clientSecret)tokenFields.client_secret=clientSecret;
+  // Use exactly one client-authentication method. Public clients use PKCE
+  // without a secret; confidential clients use their secret without PKCE.
+  if(oauth.verifier){
+   tokenFields.code_verifier=String(oauth.verifier);
+  }else{
+   const clientSecret=String(process.env.ROBLOX_CLIENT_SECRET||"").trim();
+   if(!clientSecret)return fail("This sign-in was started as a confidential client, but ROBLOX_CLIENT_SECRET is missing from Vercel Production.");
+   tokenFields.client_secret=clientSecret;
+  }
 
   const tokenResponse=await fetch("https://apis.roblox.com/oauth/v1/token",{
    method:"POST",
@@ -64,7 +65,9 @@ module.exports=async function(req,res){
    console.error("Roblox authorization-code exchange failed:",{
     status:tokenResponse.status,
     error:tokens.error||"unknown",
-    description:tokens.error_description||tokens.message||""
+    description:tokens.error_description||tokens.message||"",
+    clientType:oauth.clientType||"unknown",
+    usedPkce:Boolean(oauth.verifier)
    });
    return fail("Roblox token exchange failed ("+(tokens.error||tokenResponse.status)+"): "+String(tokens.error_description||tokens.message||"No additional details returned by Roblox.")+". Start a fresh sign-in; authorization codes expire quickly and can only be used once.");
   }

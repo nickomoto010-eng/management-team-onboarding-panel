@@ -32,6 +32,6 @@ module.exports=async function(req,res){
   return res.status(200).json({authenticated:true,profile,accessTokenExpiresAt:session.expiresAt,group});
  }catch(e){
   console.error("Roblox group verification failed:",e);
-  return res.status(502).json({authenticated:true,profile,group:{id:"188626462",name:"Random Supermarket",verified:false,isStaff:false,isManagement:false,isHrOrAbove:false},error:"Group verification failed",detail:e.message});
+  return res.status(200).json({authenticated:true,profile,accessTokenExpiresAt:session.expiresAt,group:{id:"188626462",name:"Random Supermarket",verified:false,isStaff:false,isManagement:false,isHrOrAbove:false,isMr:false,isHr:false,isPresidential:false,isPresidentOrAbove:false,roleName:"Verification pending"},error:"Group verification failed",detail:e.message});
  }
 };

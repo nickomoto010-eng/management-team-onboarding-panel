@@ -20,10 +20,18 @@ module.exports=async function(req,res){
   const base=required("SUPABASE_URL").replace(/\/+$/,"");
   const key=required("SUPABASE_SERVICE_ROLE_KEY");
   const headers={apikey:key,Authorization:"Bearer "+key,Accept:"application/json","Content-Type":"application/json"};
+  const missingTables=[];
   const request=async(path,options={})=>{
    const response=await fetch(base+"/rest/v1/"+path,{...options,headers:{...headers,...options.headers}});
    const raw=await response.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{}
-   if(!response.ok){const error=new Error(data.message||data.hint||data.details||"Operations database request failed ("+response.status+").");error.status=response.status;throw error;}
+   if(!response.ok){
+    const message=data.message||data.hint||data.details||"Operations database request failed ("+response.status+").";
+    if((options.method||"GET")==="GET"&&response.status===404&&/Could not find the table/i.test(message)){
+     missingTables.push(path.split("?")[0]);
+     return [];
+    }
+    const error=new Error(message);error.status=response.status;throw error;
+   }
    return data;
   };
   const writeLog=async(eventType,department,target,status,details)=>{
@@ -36,14 +44,14 @@ module.exports=async function(req,res){
      request("management_shift_logs?select=*&order=shift_date.desc,created_at.desc&limit=200"),
      request("management_quota_records?select=user_id,username,role_name,quota_week,normal_progress,alternative_progress,updated_at&order=updated_at.desc&limit=500")
     ]);
-    return send(res,200,{shifts,quotas,viewerRole:access.roleName});
+    return send(res,200,{shifts,quotas,viewerRole:access.roleName,warnings:missingTables});
    }
    if(!isPresident){
     const [requests,shifts]=await Promise.all([
      request("management_mr_requests?select=id,request_type,start_date,end_date,reason,status,review_note,created_at,reviewed_at&requester_id=eq."+encodeURIComponent(userId)+"&order=created_at.desc&limit=30"),
      request("management_shift_logs?select=*&order=shift_date.desc,created_at.desc&limit=200")
     ]);
-    return send(res,200,{requests,shifts,viewerRole:access.roleName});
+    return send(res,200,{requests,shifts,viewerRole:access.roleName,warnings:missingTables});
    }
    const [logs,legacyAudit,hrAudit,hrVotes,requests,shifts,applications,quotas]=await Promise.all([
     request("management_activity_logs?select=*&order=created_at.desc&limit=150"),
@@ -58,7 +66,7 @@ module.exports=async function(req,res){
    const hrEntries=hrAudit.map(item=>({id:"hr-"+item.id,actor_id:item.actor_user_id,actor_name:item.actor_username,actor_role:item.actor_role,event_type:item.action,target:item.application_id,department:"HR",status:"Recorded",details:JSON.stringify(item.details||{}),created_at:item.created_at}));
    const voteEntries=hrVotes.map(item=>({id:"vote-"+item.id,actor_id:item.reviewer_user_id,actor_name:item.reviewer_username,actor_role:item.reviewer_role,event_type:"Application vote · "+item.vote,target:item.application_id,department:"HR",status:item.vote==="approve"?"Accepted vote":"Rejected vote",details:"HR application review vote recorded.",created_at:item.created_at}));
    const combinedLogs=[...logs,...legacyAudit.map(item=>({...item,department:"Presidential",status:"Recorded"})),...hrEntries,...voteEntries].sort((x,y)=>new Date(y.created_at)-new Date(x.created_at)).slice(0,300);
-   return send(res,200,{logs:combinedLogs,requests,shifts,applications,quotas,viewerRole:access.roleName});
+   return send(res,200,{logs:combinedLogs,requests,shifts,applications,quotas,viewerRole:access.roleName,warnings:missingTables});
   }
   const body=bodyObject(req.body),action=clean(body.action,40);
   if(action==="shift_claim"){

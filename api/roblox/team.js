@@ -35,20 +35,18 @@ module.exports=async function handler(req,res){
     const roleData=await get("https://groups.roblox.com/v1/groups/"+GROUP_ID+"/roles");
     const allRoles=Array.isArray(roleData.roles)?roleData.roles:[];
     const assistant=allRoles.find(role=>String(role.name||"").trim().toLowerCase()==="store assistant");
-    const director=allRoles.find(role=>String(role.name||"").trim().toLowerCase()==="store director");
-    if(!assistant||!director)throw new Error("The Store Assistant and Store Director roles could not both be found.");
-    const mrFloor=Math.min(Number(assistant.rank),Number(director.rank));
-    const directoryRoleNames=new Set([
-      "staffing aspirant","relations aspirant","head of engineers","staffing department","staffing lead","staffing co-lead","staffing co lead",
-      "senior executive","senior executive staffing","chief executive officer","chief administrative officer",
-      "chief administative officer","chief operating officer","chief operations officer",
-      "vice president","president","vice chairman","chairman","store chairman"
+    if(!assistant)throw new Error("The Store Assistant role could not be be found.");
+    const excludedRoleNames=new Set(["staffing aspirant","relations aspirant","senior staffing","senior relations"]);
+    const includedLeadershipNames=new Set([
+      "store chairperson","store vice chairperson","president","vice president",
+      "chief administrative officer","chief executive officer","chief operating officer",
+      "staffing lead","staffing co lead","staffing co-lead","relations lead","relations co lead","relations co-lead"
     ]);
     const roles=allRoles.filter(role=>{
       const rank=Number(role.rank),name=String(role.name||"").trim().toLowerCase();
-      return (Number.isFinite(rank)&&rank>=mrFloor&&rank<=Math.max(Number(assistant.rank),Number(director.rank)))||directoryRoleNames.has(name);
-    }).sort((a,b)=>Number(a.rank)-Number(b.rank));
-    const people=new Map(),warnings=[];
+      if(excludedRoleNames.has(name)||name.startsWith("senior staffing")||name.startsWith("senior relations"))return false;
+      return (Number.isFinite(rank)&&rank>=Number(assistant.rank))||includedLeadershipNames.has(name);
+    }).sort((a,b)=>Number(a.rank)-Number(b.rank));    const people=new Map(),warnings=[];
     const currentId=String(session.profile.id);
     const currentRole=String(access.roleName||session.profile.roleName||"Verified member");
     people.set(currentId,{id:currentId,username:session.profile.username||"Roblox User",displayName:session.profile.displayName||session.profile.username||"Roblox User",role:currentRole,roleRank:Number(access.rank)||0,isCurrentUser:true});

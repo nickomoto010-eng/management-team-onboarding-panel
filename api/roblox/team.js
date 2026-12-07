@@ -24,26 +24,29 @@ module.exports=async function handler(req,res){
    if(!assistant)throw new Error("Open Cloud returned no Store Assistant role. Check the key's group:read permission and group scope.");
    const excluded=new Set(["staffing aspirant","relations aspirant","senior staffing","senior relations"]);
    const leadership=new Set(["store chairperson","store vice chairperson","president","vice president","chief administrative officer","chief executive officer","chief operating officer","staffing lead","staffing co lead","staffing co-lead","relations lead","relations co lead","relations co-lead","head of engineers"]);
-   const eligible=roleList.filter(r=>{const n=roleName(r).toLowerCase(),rank=Number(r.rank);if(excluded.has(n)||n.startsWith("senior staffing")||n.startsWith("senior relations"))return false;return (Number.isFinite(rank)&&rank>=Number(assistant.rank))||leadership.has(n);});
-   const memberMap=new Map(),failures=[];
-   for(const role of eligible){
-    const rid=roleId(role);if(!rid)continue;
-    let token="",pages=0;
-    do{
-     const filter=encodeURIComponent("role == 'groups/"+groupId+"/roles/"+rid+"'");
-     const path="/cloud/v2/groups/"+groupId+"/memberships?maxPageSize=100&filter="+filter+(token?"&pageToken="+encodeURIComponent(token):"");
-     const data=await cloud(path),rows=data.groupMemberships||data.memberships||[];
-     for(const membership of rows){
-      const userValue=membership.user||membership.userId||"";\n      const userPath=String(typeof userValue==="object"?(userValue.path||userValue.name||""):userValue);
-      const uid=(userPath.match(/(?:users\/)?([0-9]+)$/)||[])[1];
-      if(uid)memberMap.set(uid,{id:uid,username:"",displayName:"",role:roleName(role)||"Management member",roleRank:Number(role.rank)||0,isCurrentUser:uid===currentId});
-     }
-     token=data.nextPageToken||"";pages++;
-     if(pages>1000)throw new Error("Group membership pagination exceeded its safety limit.");
-    }while(token);
-   }
+   const roleByPath=new Map(),roleById=new Map();
+   for(const role of roleList){const path=String(role.path||"");const rid=String(role.id||path.split("/").pop()||"");if(path)roleByPath.set(path,role);if(rid)roleById.set(rid,role);}
+   const excluded=new Set(["staffing aspirant","relations aspirant","senior staffing","senior relations"]);
+   const leadership=new Set(["store chairperson","store vice chairperson","president","vice president","chief administrative officer","chief executive officer","chief operating officer","staffing lead","staffing co lead","staffing co-lead","relations lead","relations co lead","relations co-lead","head of engineers"]);
+   const isEligible=role=>{const name=roleName(role).toLowerCase(),rank=Number(role.rank);if(excluded.has(name)||name.startsWith("senior staffing")||name.startsWith("senior relations"))return false;return (Number.isFinite(rank)&&rank>=Number(assistant.rank))||leadership.has(name);};
+   const memberMap=new Map();let token="",pageCount=0;
+   do{
+    const path="/cloud/v2/groups/"+groupId+"/memberships?maxPageSize=100"+(token?"&pageToken="+encodeURIComponent(token):"");
+    const data=await cloud(path),rows=data.groupMemberships||[];
+    for(const membership of rows){
+     const userValue=membership.user||"",userPath=String(typeof userValue==="object"?(userValue.path||userValue.name||""):userValue);
+     const uid=(userPath.match(/(?:users\\/)?([0-9]+)$/)||[])[1];
+     const roleValue=membership.role||"",rolePath=String(typeof roleValue==="object"?(roleValue.path||roleValue.name||""):roleValue);
+     const role=roleByPath.get(rolePath)||roleById.get(rolePath.split("/").pop());
+     if(!uid||!role||!isEligible(role))continue;
+     memberMap.set(uid,{id:uid,username:"",displayName:"",role:roleName(role)||"Management member",roleRank:Number(role.rank)||0,isCurrentUser:uid===currentId});
+    }
+    token=data.nextPageToken||"";pageCount++;
+    if(pageCount>500)throw new Error("Group membership pagination exceeded its safety limit.");
+   }while(token);
    members=[...memberMap.values()];
-   if(!members.length)throw new Error("Open Cloud returned zero eligible memberships. Confirm the API key has Groups: Read access for group 188626462.");
+   if(!members.length)throw new Error("Open Cloud successfully returned group memberships, but none matched the Team Directory role rules. Check role names and ranks in the group.");
+   CACHE.set(groupId,{members:members.map(m=>({...m})),time:Date.now()});
    // Resolve usernames in small concurrent batches. Membership reads are already authenticated with Open Cloud.
    let cursor=0;
    const userWorker=async()=>{while(cursor<members.length){const m=members[cursor++];try{const u=await publicJson("https://users.roblox.com/v1/users/"+m.id);m.username=u.name||"Roblox User";m.displayName=u.displayName||u.name||"Roblox User";}catch(e){m.username="Roblox User";m.displayName="Roblox User";warnings.push("Some usernames could not be resolved.");}}};

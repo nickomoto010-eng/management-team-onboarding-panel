@@ -35,7 +35,7 @@ module.exports=async function handler(req,res){
     const data=await cloud(path),rows=data.groupMemberships||[];
     for(const membership of rows){
      const userValue=membership.user||"",userPath=String(typeof userValue==="object"?(userValue.path||userValue.name||""):userValue);
-     const uid=(userPath.match(/(?:users\\/)?([0-9]+)$/)||[])[1];
+     const uid=(userPath.match(/(?:users\/)?([0-9]+)$/)||[])[1];
      const roleValue=membership.role||"",rolePath=String(typeof roleValue==="object"?(roleValue.path||roleValue.name||""):roleValue);
      const role=roleByPath.get(rolePath)||roleById.get(rolePath.split("/").pop());
      if(!uid||!role||!isEligible(role))continue;

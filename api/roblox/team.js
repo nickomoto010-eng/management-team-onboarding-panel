@@ -39,7 +39,7 @@ module.exports=async function handler(req,res){
     if(!assistant||!director)throw new Error("The Store Assistant and Store Director roles could not both be found.");
     const mrFloor=Math.min(Number(assistant.rank),Number(director.rank));
     const directoryRoleNames=new Set([
-      "staffing aspirant","staffing department","staffing lead","staffing co-lead","staffing co lead",
+      "staffing aspirant","relations aspirant","head of engineers","staffing department","staffing lead","staffing co-lead","staffing co lead",
       "senior executive","senior executive staffing","chief executive officer","chief administrative officer",
       "chief administative officer","chief operating officer","chief operations officer",
       "vice president","president","vice chairman","chairman","store chairman"
@@ -54,7 +54,7 @@ module.exports=async function handler(req,res){
     people.set(currentId,{id:currentId,username:session.profile.username||"Roblox User",displayName:session.profile.displayName||session.profile.username||"Roblox User",role:currentRole,roleRank:Number(access.rank)||0,isCurrentUser:true});
     let roleIndex=0;
     const loadRole=async role=>{
-      if(!role||!/^\\d+$/.test(String(role.id||""))||Number(role.id)<=0){warnings.push(String(role?.name||"Unknown role")+": invalid Roblox role ID; skipped.");return;}
+      if(!role||!/^[0-9]+$/.test(String(role.id||""))||Number(role.id)<=0){warnings.push(String(role?.name||"Unknown role")+": invalid Roblox role ID; skipped.");return;}
       let cursor="",pageCount=0;
       do{
         const url="https://groups.roblox.com/v1/groups/"+GROUP_ID+"/roles/"+role.id+"/users?limit=100&sortOrder=Asc"+(cursor?"&cursor="+encodeURIComponent(cursor):"");

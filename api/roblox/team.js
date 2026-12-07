@@ -46,34 +46,35 @@ module.exports=async function handler(req,res){
       const rank=Number(role.rank),name=String(role.name||"").trim().toLowerCase();
       if(excludedRoleNames.has(name)||name.startsWith("senior staffing")||name.startsWith("senior relations"))return false;
       return (Number.isFinite(rank)&&rank>=Number(assistant.rank))||includedLeadershipNames.has(name);
-    }).sort((a,b)=>Number(a.rank)-Number(b.rank));    const people=new Map(),warnings=[];
+    });
+    const people=new Map(),warnings=[];
     const currentId=String(session.profile.id);
     const currentRole=String(access.roleName||session.profile.roleName||"Verified member");
     people.set(currentId,{id:currentId,username:session.profile.username||"Roblox User",displayName:session.profile.displayName||session.profile.username||"Roblox User",role:currentRole,roleRank:Number(access.rank)||0,isCurrentUser:true});
-    let roleIndex=0;
-    const loadRole=async role=>{
-      if(!role||!/^[0-9]+$/.test(String(role.id||""))||Number(role.id)<=0){warnings.push(String(role?.name||"Unknown role")+": invalid Roblox role ID; skipped.");return;}
-      let cursor="",pageCount=0;
-      do{
-        const url="https://groups.roblox.com/v1/groups/"+GROUP_ID+"/roles/"+role.id+"/users?limit=100&sortOrder=Asc"+(cursor?"&cursor="+encodeURIComponent(cursor):"");
-        const page=await get(url);
-        for(const item of page.data||[]){
-          const user=item.user||item,id=String(user.userId||user.id||"");
-          if(/^\d+$/.test(id)&&!people.has(id))people.set(id,{id,username:user.username||"Roblox User",displayName:user.displayName||user.username||"Roblox User",role:role.name,roleRank:Number(role.rank)||0,isCurrentUser:false});
+    // Use Roblox's group-wide member endpoint so the directory can collect every
+    // member and their assigned role, rather than silently depending on each
+    // individual role-users endpoint.
+    const allowedRoleIds=new Set(roles.map(role=>String(role.id)));
+    const allowedRoleNames=new Set(roles.map(role=>String(role.name||"").trim().toLowerCase()));
+    let cursor="",pageCount=0;
+    do{
+      const url="https://groups.roblox.com/v1/groups/"+GROUP_ID+"/users?limit=100&sortOrder=Asc"+(cursor?"&cursor="+encodeURIComponent(cursor):"");
+      const page=await get(url);
+      for(const item of page.data||[]){
+        const user=item.user||item,id=String(user.userId||user.id||"");
+        const role=item.role||user.role||{};
+        const roleId=String(role.id||role.roleId||"");
+        const roleName=String(role.name||"").trim();
+        const normalizedName=roleName.toLowerCase();
+        const rank=Number(role.rank);
+        const included=allowedRoleIds.has(roleId)||allowedRoleNames.has(normalizedName)||((Number.isFinite(rank)&&rank>=Number(assistant.rank))&&!excludedRoleNames.has(normalizedName)&&!normalizedName.startsWith("senior staffing")&&!normalizedName.startsWith("senior relations"));
+        if(included&&/^\\d+$/.test(id)&&!people.has(id)){
+          people.set(id,{id,username:user.username||"Roblox User",displayName:user.displayName||user.username||"Roblox User",role:roleName||"Management member",roleRank:Number.isFinite(rank)?rank:0,isCurrentUser:false});
         }
-        cursor=page.nextPageCursor||"";pageCount++;
-        if(pageCount>100)throw new Error("Too many pages returned for "+role.name+".");
-      }while(cursor);
-    };
-    const worker=async()=>{
-      while(true){
-        const role=roles[roleIndex++];
-        if(!role)return;
-        try{await loadRole(role);}
-        catch(error){warnings.push(role.name+": "+error.message);console.warn("Staff directory role load failed:",role.name,error.message);}
       }
-    };
-    await Promise.all(Array.from({length:Math.min(3,roles.length)},()=>worker()));
+      cursor=page.nextPageCursor||"";pageCount++;
+      if(pageCount>1000)throw new Error("The group directory exceeded 1000 pages; loading stopped to protect the service.");
+    }while(cursor);
     const members=[...people.values()],batches=[];
     for(let i=0;i<members.length;i+=100)batches.push(members.slice(i,i+100));
     let batchIndex=0;

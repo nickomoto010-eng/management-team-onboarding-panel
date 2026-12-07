@@ -16,12 +16,26 @@ module.exports=async function handler(req,res){
   let members=cache&&Date.now()-cache.time<TTL?cache.members.map(x=>({...x})):null,warnings=[];
   if(!members){
    // Use the existing ROBLOX_API_KEY secret via the shared Open Cloud helper.
-   const rolesData=await cloud("/cloud/v2/groups/"+groupId+"/roles?pageSize=100");
-   const roleList=rolesData.groupRoles||rolesData.roles||[];
-   const roleName=r=>String(r.displayName||r.name||"").trim();
-   const roleId=r=>String(r.id||String(r.path||"").split("/").pop()||"");
-   const assistant=roleList.find(r=>roleName(r).toLowerCase()==="store assistant");
-   if(!assistant)throw new Error("Open Cloud returned no Store Assistant role. Check the key's group:read permission and group scope.");
+   // Accept current Open Cloud and legacy Groups API role response shapes.
+   let rolesData=await cloud("/cloud/v2/groups/"+groupId+"/roles?pageSize=100");
+   let roleList=Array.isArray(rolesData.groupRoles)?rolesData.groupRoles:
+     Array.isArray(rolesData.roles)?rolesData.roles:
+     Array.isArray(rolesData.data?.groupRoles)?rolesData.data.groupRoles:[];
+   const roleName=r=>String(r.displayName||r.name||r.role?.displayName||r.role?.name||"").trim();
+   const roleId=r=>String(r.id||r.roleId||String(r.path||r.role?.path||"").split("/").pop()||"");
+   let assistant=roleList.find(r=>roleName(r).toLowerCase()==="store assistant");
+   if(!assistant){
+    try{
+     const legacy=await publicJson("https://groups.roblox.com/v1/groups/"+groupId+"/roles");
+     const legacyRoles=Array.isArray(legacy.roles)?legacy.roles:[];
+     if(legacyRoles.length)roleList=legacyRoles;
+     assistant=roleList.find(r=>roleName(r).toLowerCase()==="store assistant");
+    }catch(fallbackError){warnings.push("Could not read the public group role catalogue.");}
+   }
+   if(!assistant){
+    const names=roleList.map(roleName).filter(Boolean).slice(0,25);
+    throw new Error("Store Assistant was not found in the role catalogue. Roles returned: "+(names.join(", ")||"none")+". Open Cloud payload keys: "+Object.keys(rolesData||{}).join(", "));
+   }
    const roleByPath=new Map(),roleById=new Map();
    for(const role of roleList){const path=String(role.path||"");const rid=String(role.id||path.split("/").pop()||"");if(path)roleByPath.set(path,role);if(rid)roleById.set(rid,role);}
    const excluded=new Set(["staffing aspirant","relations aspirant","senior staffing","senior relations"]);

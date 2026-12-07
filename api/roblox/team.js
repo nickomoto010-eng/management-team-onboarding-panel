@@ -1,89 +1,75 @@
-const {cookies,decrypt,getGroupAccess,openCloud}=require("../_lib/roblox");
+const {cookies,decrypt,getGroupAccess}=require("../_lib/roblox");
 function send(res,status,payload){return res.status(status).json(payload);}
-const CACHE=new Map(),TTL=90*1000;
+const CACHE=new Map(),TTL=30*1000;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function cloud(path){let last;for(let i=0;i<3;i++){try{return await openCloud(path)}catch(e){last=e;if(e.status&&e.status!==429&&e.status<500)throw e;await sleep(350*(i+1));}}throw last||new Error("Roblox Open Cloud request failed.");}
-async function publicJson(url){const r=await fetch(url,{headers:{Accept:"application/json","User-Agent":"RandomSupermarketManagementPanel/3.1"}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error("Roblox public API returned "+r.status);return d;}
+async function publicJson(url){
+ let last;
+ for(let i=0;i<4;i++){
+  try{
+   const r=await fetch(url,{headers:{Accept:"application/json","User-Agent":"RandomSupermarketManagementPanel/3.2"}});
+   const data=await r.json().catch(()=>({}));
+   if(r.ok)return data;
+   const error=new Error(data.errors?.[0]?.message||data.message||"Roblox public API returned "+r.status);
+   error.status=r.status;last=error;
+   if(r.status!==429&&r.status<500)throw error;
+  }catch(error){last=error;if(error.status&&error.status!==429&&error.status<500)throw error;}
+  await sleep(400*(i+1));
+ }
+ throw last||new Error("Roblox public API request failed.");
+}
 module.exports=async function handler(req,res){
- res.setHeader("Cache-Control","private, max-age=20, stale-while-revalidate=60");
+ res.setHeader("Cache-Control","private, no-store, max-age=0");
  if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,405,{error:"Method not allowed."});}
  try{
   const session=decrypt(cookies(req).mtp_session);
   if(!session||!session.profile?.id)return send(res,401,{error:"Roblox sign-in required."});
   const access=await getGroupAccess(session.profile.id);
   if(!access.verified||!(access.isMr||access.isHr||access.isPresidential))return send(res,403,{error:"Verified management team access is required."});
-  const groupId="188626462",currentId=String(session.profile.id),cache=CACHE.get(groupId);
-  let members=cache&&Date.now()-cache.time<TTL?cache.members.map(x=>({...x})):null,warnings=[];
+  const groupId="188626462",currentId=String(session.profile.id);
+  const cached=CACHE.get(groupId);
+  let members=cached&&Date.now()-cached.time<TTL?cached.members.map(x=>({...x})):null;
   if(!members){
-   // Use the existing ROBLOX_API_KEY secret via the shared Open Cloud helper.
-   // Accept current Open Cloud and legacy Groups API role response shapes.
-   let rolesData=await cloud("/cloud/v2/groups/"+groupId+"/roles?pageSize=100");
-   let roleList=Array.isArray(rolesData.groupRoles)?rolesData.groupRoles:
-     Array.isArray(rolesData.roles)?rolesData.roles:
-     Array.isArray(rolesData.data?.groupRoles)?rolesData.data.groupRoles:[];
-   const roleName=r=>String(r.displayName||r.name||r.role?.displayName||r.role?.name||"").trim();
-   const roleId=r=>String(r.id||r.roleId||String(r.path||r.role?.path||"").split("/").pop()||"");
-   let assistant=roleList.find(r=>roleName(r).toLowerCase()==="store assistant");
-   if(!assistant){
-    try{
-     const legacy=await publicJson("https://groups.roblox.com/v1/groups/"+groupId+"/roles");
-     const legacyRoles=Array.isArray(legacy.roles)?legacy.roles:[];
-     if(legacyRoles.length)roleList=legacyRoles;
-     assistant=roleList.find(r=>roleName(r).toLowerCase()==="store assistant");
-    }catch(fallbackError){warnings.push("Could not read the public group role catalogue.");}
-   }
-   if(!assistant){
-    const names=roleList.map(roleName).filter(Boolean).slice(0,25);
-    throw new Error("Store Assistant was not found in the role catalogue. Roles returned: "+(names.join(", ")||"none")+". Open Cloud payload keys: "+Object.keys(rolesData||{}).join(", "));
-   }
-   // Roblox Open Cloud may identify a role by its full resource path,
-   // while the public Groups API uses a numeric role ID. Normalize both.
-   const roleByPath=new Map(),roleById=new Map();
-   for(const role of roleList){
-    const path=String(role.path||role.role?.path||"").trim();
-    const rawId=String(role.id||role.roleId||role.role?.id||path.split("/").pop()||"").trim();
-    const numericId=rawId.split("/").pop();
-    if(path)roleByPath.set(path,role);
-    if(rawId)roleById.set(rawId,role);
-    if(numericId)roleById.set(numericId,role);
-   }
-   // Directory inclusion is strictly rank-based: Store Assistant and every
-   // group rank above it. No leadership-name exceptions or role-name exclusions.
+   // Use Roblox's public Groups API because each membership record contains
+   // its own authoritative role name and numeric rank. This avoids fragile
+   // Open Cloud role-path joins that can silently omit valid rank groups.
+   const roleData=await publicJson("https://groups.roblox.com/v1/groups/"+groupId+"/roles");
+   const roles=Array.isArray(roleData.roles)?roleData.roles:[];
+   const assistant=roles.find(r=>String(r.name||"").trim().toLowerCase()==="store assistant");
+   if(!assistant||!Number.isFinite(Number(assistant.rank)))throw new Error("Store Assistant rank could not be read from the Roblox group role catalogue.");
    const assistantRank=Number(assistant.rank);
-   if(!Number.isFinite(assistantRank))throw new Error("Store Assistant rank is missing from the Roblox role catalogue.");
-   const isEligible=role=>{const rank=Number(role.rank);return Number.isFinite(rank)&&rank>=assistantRank;};
-   const memberMap=new Map();let token="",pageCount=0;
+   const byId=new Map();let cursor="",pages=0;
    do{
-    const path="/cloud/v2/groups/"+groupId+"/memberships?maxPageSize=100"+(token?"&pageToken="+encodeURIComponent(token):"");
-    const data=await cloud(path),rows=data.groupMemberships||[];
-    for(const membership of rows){
-     const userValue=membership.user||"",userPath=String(typeof userValue==="object"?(userValue.path||userValue.name||""):userValue);
-     const uid=(userPath.match(/(?:users\/)?([0-9]+)$/)||[])[1];
-     const roleValue=membership.role||"",rolePath=String(typeof roleValue==="object"?(roleValue.path||roleValue.name||""):roleValue);
-     const role=roleByPath.get(rolePath)||roleByPath.get(rolePath.replace(/^\//,""))||roleById.get(rolePath.split("/").pop())||roleById.get(rolePath);
-     if(!uid||!role||!isEligible(role))continue;
-     memberMap.set(uid,{id:uid,username:"",displayName:"",role:roleName(role)||"Management member",roleRank:Number(role.rank)||0,isCurrentUser:uid===currentId});
+    const url="https://groups.roblox.com/v1/groups/"+groupId+"/users?limit=100&sortOrder=Asc"+(cursor?"&cursor="+encodeURIComponent(cursor):"");
+    const data=await publicJson(url);
+    if(!Array.isArray(data.data))throw new Error("Roblox returned an incomplete group-membership list.");
+    for(const row of data.data){
+     const user=row.user||{},role=row.role||{};
+     const rank=Number(role.rank);
+     const id=String(user.userId??user.id??"");
+     if(!id||!Number.isFinite(rank)||rank<assistantRank)continue;
+     byId.set(id,{id,username:String(user.username||user.name||"Roblox User"),displayName:String(user.displayName||user.username||user.name||"Roblox User"),role:String(role.name||"Management member"),roleRank:rank,isCurrentUser:id===currentId});
     }
-    token=data.nextPageToken||"";pageCount++;
-    if(pageCount>500)throw new Error("Group membership pagination exceeded its safety limit.");
-   }while(token);
-   members=[...memberMap.values()];
-   if(!members.length)throw new Error("Open Cloud successfully returned group memberships, but none matched the Team Directory role rules. Check role names and ranks in the group.");
-   CACHE.set(groupId,{members:members.map(m=>({...m})),time:Date.now()});
-   // Resolve usernames in small concurrent batches. Membership reads are already authenticated with Open Cloud.
-   let cursor=0;
-   const userWorker=async()=>{while(cursor<members.length){const m=members[cursor++];try{const u=await publicJson("https://users.roblox.com/v1/users/"+m.id);m.username=u.name||"Roblox User";m.displayName=u.displayName||u.name||"Roblox User";}catch(e){m.username="Roblox User";m.displayName="Roblox User";warnings.push("Some usernames could not be resolved.");}}};
-   await Promise.all(Array.from({length:Math.min(8,members.length)},()=>userWorker()));
+    cursor=data.nextPageCursor||"";pages++;
+    if(pages>500)throw new Error("Roblox group pagination exceeded its safety limit.");
+   }while(cursor);
+   members=[...byId.values()];
+   if(!members.length)throw new Error("No group members were returned at Store Assistant rank or above. Verify the Store Assistant rank in the Roblox group.");
    CACHE.set(groupId,{members:members.map(m=>({...m})),time:Date.now()});
   }
   members=members.map(m=>({...m,isCurrentUser:String(m.id)===currentId}));
   members.sort((a,b)=>Number(Boolean(b.isCurrentUser))-Number(Boolean(a.isCurrentUser))||b.roleRank-a.roleRank||a.username.localeCompare(b.username));
-  for(let i=0;i<members.length;i+=100){const batch=members.slice(i,i+100);try{const t=await publicJson("https://thumbnails.roblox.com/v1/users/avatar-headshot?size=150x150&format=Png&isCircular=true&userIds="+batch.map(m=>m.id).join(","));const byId=new Map((t.data||[]).map(x=>[String(x.targetId),x.imageUrl]));for(const m of batch)m.avatar=byId.get(m.id)||"";}catch(e){warnings.push("Some avatars are temporarily unavailable.");}}
+  for(let i=0;i<members.length;i+=100){
+   const batch=members.slice(i,i+100);
+   try{
+    const t=await publicJson("https://thumbnails.roblox.com/v1/users/avatar-headshot?size=150x150&format=Png&isCircular=true&userIds="+batch.map(m=>m.id).join(","));
+    const byId=new Map((t.data||[]).map(x=>[String(x.targetId),x.imageUrl]));
+    for(const m of batch)m.avatar=byId.get(m.id)||"";
+   }catch(error){for(const m of batch)m.avatar="";}
+  }
   CACHE.set(groupId,{members:members.map(({isCurrentUser,...m})=>m),time:Date.now()});
-  return send(res,200,{members,total:members.length,groupId,currentUserId:currentId,currentUserRole:access.roleName,partial:warnings.length>0,warnings:[...new Set(warnings)]});
+  return send(res,200,{members,total:members.length,groupId,currentUserId:currentId,currentUserRole:access.roleName,assistantRank,partial:false,warnings:[]});
  }catch(error){
-  console.error("Roblox Open Cloud team directory failed:",error);
-  const message=error.message||"Unknown Open Cloud error.";
-  return send(res,error.status||502,{error:"Roblox Open Cloud could not load the Random Supermarket directory.",detail:message});
+  console.error("Roblox Team Directory failed:",error);
+  return send(res,error.status||502,{error:"Roblox could not load the Random Supermarket directory.",detail:error.message||"Unknown Roblox API error."});
  }
 };

@@ -109,7 +109,7 @@ async function getGroupAccess(userId){
  const memberRoleNames=new Set([normalizedRole,...uniqueRoles.map(role=>String(role.name||"").trim().toLowerCase())]);
  const isPresidentOrAbove=[...presidentialRoles].some(name=>memberRoleNames.has(name));
  const isPresidential=isPresidentOrAbove;
- const quotaMrRoles=new Set(["staffing aspirant","relations aspirant"]);
+ const quotaMrRoles=new Set(["staffing aspirant","relations aspirant","head of engineers"]);
  const isMr=uniqueRoles.some(role=>{const rank=Number(role.rank);const name=String(role.name||"").trim().toLowerCase();return name==="store assistant"||name==="store director"||quotaMrRoles.has(name)||(hasValidMrThreshold&&Number.isFinite(rank)&&rank>=mrMinRank&&rank<=mrMaxRank);});
  const isHr=[...hrDashboardRoles].some(name=>memberRoleNames.has(name));
  // Only the approved MR, HR, and Presidential role sets can enter the staff portal.

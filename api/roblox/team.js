@@ -68,7 +68,7 @@ module.exports=async function handler(req,res){
         const normalizedName=roleName.toLowerCase();
         const rank=Number(role.rank);
         const included=allowedRoleIds.has(roleId)||allowedRoleNames.has(normalizedName)||((Number.isFinite(rank)&&rank>=Number(assistant.rank))&&!excludedRoleNames.has(normalizedName)&&!normalizedName.startsWith("senior staffing")&&!normalizedName.startsWith("senior relations"));
-        if(included&&/^\\d+$/.test(id)&&!people.has(id)){
+        if(included&&/^[0-9]+$/.test(id)&&!people.has(id)){
           people.set(id,{id,username:user.username||"Roblox User",displayName:user.displayName||user.username||"Roblox User",role:roleName||"Management member",roleRank:Number.isFinite(rank)?rank:0,isCurrentUser:false});
         }
       }

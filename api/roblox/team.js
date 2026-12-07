@@ -22,8 +22,6 @@ module.exports=async function handler(req,res){
    const roleId=r=>String(r.id||String(r.path||"").split("/").pop()||"");
    const assistant=roleList.find(r=>roleName(r).toLowerCase()==="store assistant");
    if(!assistant)throw new Error("Open Cloud returned no Store Assistant role. Check the key's group:read permission and group scope.");
-   const excluded=new Set(["staffing aspirant","relations aspirant","senior staffing","senior relations"]);
-   const leadership=new Set(["store chairperson","store vice chairperson","president","vice president","chief administrative officer","chief executive officer","chief operating officer","staffing lead","staffing co lead","staffing co-lead","relations lead","relations co lead","relations co-lead","head of engineers"]);
    const roleByPath=new Map(),roleById=new Map();
    for(const role of roleList){const path=String(role.path||"");const rid=String(role.id||path.split("/").pop()||"");if(path)roleByPath.set(path,role);if(rid)roleById.set(rid,role);}
    const excluded=new Set(["staffing aspirant","relations aspirant","senior staffing","senior relations"]);

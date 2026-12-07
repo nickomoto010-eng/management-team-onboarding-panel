@@ -38,9 +38,11 @@ module.exports=async function handler(req,res){
    }
    const roleByPath=new Map(),roleById=new Map();
    for(const role of roleList){const path=String(role.path||"");const rid=String(role.id||path.split("/").pop()||"");if(path)roleByPath.set(path,role);if(rid)roleById.set(rid,role);}
-   const excluded=new Set(["staffing aspirant","relations aspirant","senior staffing","senior relations"]);
-   const leadership=new Set(["store chairperson","store vice chairperson","president","vice president","chief administrative officer","chief executive officer","chief operating officer","staffing lead","staffing co lead","staffing co-lead","relations lead","relations co lead","relations co-lead","head of engineers"]);
-   const isEligible=role=>{const name=roleName(role).toLowerCase(),rank=Number(role.rank);if(excluded.has(name)||name.startsWith("senior staffing")||name.startsWith("senior relations"))return false;return (Number.isFinite(rank)&&rank>=Number(assistant.rank))||leadership.has(name);};
+   // Directory inclusion is strictly rank-based: Store Assistant and every
+   // group rank above it. No leadership-name exceptions or role-name exclusions.
+   const assistantRank=Number(assistant.rank);
+   if(!Number.isFinite(assistantRank))throw new Error("Store Assistant rank is missing from the Roblox role catalogue.");
+   const isEligible=role=>{const rank=Number(role.rank);return Number.isFinite(rank)&&rank>=assistantRank;};
    const memberMap=new Map();let token="",pageCount=0;
    do{
     const path="/cloud/v2/groups/"+groupId+"/memberships?maxPageSize=100"+(token?"&pageToken="+encodeURIComponent(token):"");
@@ -66,7 +68,6 @@ module.exports=async function handler(req,res){
    CACHE.set(groupId,{members:members.map(m=>({...m})),time:Date.now()});
   }
   members=members.map(m=>({...m,isCurrentUser:String(m.id)===currentId}));
-  if(!members.some(m=>m.id===currentId))members.push({id:currentId,username:session.profile.username||"Roblox User",displayName:session.profile.displayName||session.profile.username||"Roblox User",role:access.roleName||"Verified member",roleRank:Number(access.rank)||0,isCurrentUser:true});
   members.sort((a,b)=>Number(Boolean(b.isCurrentUser))-Number(Boolean(a.isCurrentUser))||b.roleRank-a.roleRank||a.username.localeCompare(b.username));
   for(let i=0;i<members.length;i+=100){const batch=members.slice(i,i+100);try{const t=await publicJson("https://thumbnails.roblox.com/v1/users/avatar-headshot?size=150x150&format=Png&isCircular=true&userIds="+batch.map(m=>m.id).join(","));const byId=new Map((t.data||[]).map(x=>[String(x.targetId),x.imageUrl]));for(const m of batch)m.avatar=byId.get(m.id)||"";}catch(e){warnings.push("Some avatars are temporarily unavailable.");}}
   CACHE.set(groupId,{members:members.map(({isCurrentUser,...m})=>m),time:Date.now()});

@@ -34,7 +34,7 @@ module.exports=async function handler(req,res){
      const path="/cloud/v2/groups/"+groupId+"/memberships?maxPageSize=100&filter="+filter+(token?"&pageToken="+encodeURIComponent(token):"");
      const data=await cloud(path),rows=data.groupMemberships||data.memberships||[];
      for(const membership of rows){
-      const userPath=String(membership.user||membership.userId||membership.user?.path||"");
+      const userValue=membership.user||membership.userId||"";\n      const userPath=String(typeof userValue==="object"?(userValue.path||userValue.name||""):userValue);
       const uid=(userPath.match(/(?:users\/)?([0-9]+)$/)||[])[1];
       if(uid)memberMap.set(uid,{id:uid,username:"",displayName:"",role:roleName(role)||"Management member",roleRank:Number(role.rank)||0,isCurrentUser:uid===currentId});
      }

@@ -36,8 +36,17 @@ module.exports=async function handler(req,res){
     const names=roleList.map(roleName).filter(Boolean).slice(0,25);
     throw new Error("Store Assistant was not found in the role catalogue. Roles returned: "+(names.join(", ")||"none")+". Open Cloud payload keys: "+Object.keys(rolesData||{}).join(", "));
    }
+   // Roblox Open Cloud may identify a role by its full resource path,
+   // while the public Groups API uses a numeric role ID. Normalize both.
    const roleByPath=new Map(),roleById=new Map();
-   for(const role of roleList){const path=String(role.path||"");const rid=String(role.id||path.split("/").pop()||"");if(path)roleByPath.set(path,role);if(rid)roleById.set(rid,role);}
+   for(const role of roleList){
+    const path=String(role.path||role.role?.path||"").trim();
+    const rawId=String(role.id||role.roleId||role.role?.id||path.split("/").pop()||"").trim();
+    const numericId=rawId.split("/").pop();
+    if(path)roleByPath.set(path,role);
+    if(rawId)roleById.set(rawId,role);
+    if(numericId)roleById.set(numericId,role);
+   }
    // Directory inclusion is strictly rank-based: Store Assistant and every
    // group rank above it. No leadership-name exceptions or role-name exclusions.
    const assistantRank=Number(assistant.rank);
@@ -51,7 +60,7 @@ module.exports=async function handler(req,res){
      const userValue=membership.user||"",userPath=String(typeof userValue==="object"?(userValue.path||userValue.name||""):userValue);
      const uid=(userPath.match(/(?:users\/)?([0-9]+)$/)||[])[1];
      const roleValue=membership.role||"",rolePath=String(typeof roleValue==="object"?(roleValue.path||roleValue.name||""):roleValue);
-     const role=roleByPath.get(rolePath)||roleById.get(rolePath.split("/").pop());
+     const role=roleByPath.get(rolePath)||roleByPath.get(rolePath.replace(/^\//,""))||roleById.get(rolePath.split("/").pop())||roleById.get(rolePath);
      if(!uid||!role||!isEligible(role))continue;
      memberMap.set(uid,{id:uid,username:"",displayName:"",role:roleName(role)||"Management member",roleRank:Number(role.rank)||0,isCurrentUser:uid===currentId});
     }

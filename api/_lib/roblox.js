@@ -22,7 +22,7 @@ async function openCloud(path){
  if(!r.ok){const e=new Error(data.message||data.error||"Roblox Open Cloud request failed ("+r.status+")");e.status=r.status;throw e;}
  return data;
 }
-async function getGroupAccess(userId){
+async function getGroupAccess(userId,username=""){
  const groupId=GROUP_ID; // Always verify against the confirmed Random Supermarket group.
  const rawUserId=String(userId??"").trim();
  if(!/^\d+$/.test(rawUserId))throw new Error("The signed-in Roblox account returned an invalid numeric user ID. Please sign out and reconnect Roblox.");
@@ -49,17 +49,47 @@ async function getGroupAccess(userId){
   }
   throw lastError||new Error(label+" failed: Roblox did not respond after several attempts.");
  };
+ const lookupMembership=async(id)=>{
+  const encoded=encodeURIComponent(String(id));
+  try{
+   const data=await requestJson("https://groups.roblox.com/v2/users/"+encoded+"/groups/roles","Roblox v2 group membership lookup");
+   if(!Array.isArray(data.data))throw new Error("Roblox v2 group membership response was incomplete.");
+   return data;
+  }catch(v2Error){
+   console.warn("Roblox v2 group lookup failed; trying v1:",v2Error.message);
+   try{
+    const data=await requestJson("https://groups.roblox.com/v1/users/"+encoded+"/groups/roles","Roblox v1 group membership fallback");
+    if(!Array.isArray(data.data))throw new Error("Roblox v1 group membership response was incomplete.");
+    return data;
+   }catch(v1Error){
+    const combined=new Error("Roblox group membership lookup failed. v2: "+v2Error.message+"; v1: "+v1Error.message);
+    combined.status=v1Error.status||v2Error.status;
+    throw combined;
+   }
+  }
+ };
  let membershipData;
  try{
-  membershipData=await requestJson("https://groups.roblox.com/v2/users/"+userIdString+"/groups/roles","Roblox v2 group membership lookup");
-  if(!Array.isArray(membershipData.data))throw new Error("Roblox v2 group membership response was incomplete.");
- }catch(v2Error){
-  console.warn("Roblox v2 group lookup failed; trying v1:",v2Error.message);
+  membershipData=await lookupMembership(rawUserId);
+ }catch(primaryError){
+  // Some Roblox OAuth app identities can differ from the platform-wide user ID
+  // expected by legacy Groups endpoints. Resolve the current OAuth username
+  // to its canonical Roblox user ID, then retry both membership endpoints.
+  const canonicalUsername=String(username||"").trim();
+  if(!canonicalUsername||!/invalid|does not exist|not found/i.test(primaryError.message||""))throw primaryError;
   try{
-   membershipData=await requestJson("https://groups.roblox.com/v1/users/"+userIdString+"/groups/roles","Roblox v1 group membership fallback");
-   if(!Array.isArray(membershipData.data))throw new Error("Roblox v1 group membership response was incomplete.");
-  }catch(v1Error){
-   throw new Error("Roblox could not verify this account against Random Supermarket. v2: "+v2Error.message+"; v1: "+v1Error.message);
+   const response=await fetch("https://users.roblox.com/v1/usernames/users",{
+    method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},
+    body:JSON.stringify({usernames:[canonicalUsername],excludeBannedUsers:false})
+   });
+   const resolved=await response.json().catch(()=>({}));
+   const canonicalId=String(resolved.data?.[0]?.id||"");
+   if(!response.ok||!/^\\d+$/.test(canonicalId)||canonicalId===rawUserId)throw primaryError;
+   console.warn("Resolved OAuth Roblox identity to canonical platform user ID; retrying group membership.");
+   membershipData=await lookupMembership(canonicalId);
+  }catch(resolveError){
+   if(resolveError===primaryError)throw primaryError;
+   throw new Error(primaryError.message+"; canonical username lookup also failed: "+resolveError.message);
   }
  }
  const memberships=membershipData.data;

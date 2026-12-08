@@ -23,6 +23,7 @@ async function openCloud(path){
  return data;
 }
 async function getGroupAccess(userId,username=""){
+ let resolvedUserId=String(userId??"").trim();
  const groupId=GROUP_ID; // Always verify against the confirmed Random Supermarket group.
  const rawUserId=String(userId??"").trim();
  if(!/^\d+$/.test(rawUserId))throw new Error("The signed-in Roblox account returned an invalid numeric user ID. Please sign out and reconnect Roblox.");
@@ -84,8 +85,9 @@ async function getGroupAccess(userId,username=""){
    });
    const resolved=await response.json().catch(()=>({}));
    const canonicalId=String(resolved.data?.[0]?.id||"");
-   if(!response.ok||!/^\\d+$/.test(canonicalId)||canonicalId===rawUserId)throw primaryError;
+   if(!response.ok||!/^\d+$/.test(canonicalId)||canonicalId===rawUserId)throw primaryError;
    console.warn("Resolved OAuth Roblox identity to canonical platform user ID; retrying group membership.");
+   resolvedUserId=canonicalId;
    membershipData=await lookupMembership(canonicalId);
   }catch(resolveError){
    if(resolveError===primaryError)throw primaryError;
@@ -145,6 +147,7 @@ async function getGroupAccess(userId,username=""){
  // Only the approved MR, HR, and Presidential role sets can enter the staff portal.
  return {
   id:groupId,
+  robloxUserId:resolvedUserId,
   name:"Random Supermarket",
   verified:isMr||isHr||isPresidential||(Number.isFinite(staffingAspirantRank)&&uniqueRoles.some(role=>Number.isFinite(Number(role.rank))&&Number(role.rank)>=staffingAspirantRank)),
   isGroupMember:true,

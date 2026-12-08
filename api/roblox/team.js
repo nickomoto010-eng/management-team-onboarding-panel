@@ -23,7 +23,7 @@ module.exports=async function handler(req,res){
  try{
   const session=decrypt(cookies(req).mtp_session);
   if(!session||!session.profile?.id)return send(res,401,{error:"Roblox sign-in required."});
-  const access=await getGroupAccess(session.profile.id);
+  const access=await getGroupAccess(session.profile.id,session.profile.username);
   if(!access.verified||!(access.isMr||access.isHr||access.isPresidential))return send(res,403,{error:"Verified management team access is required."});
   const groupId="188626462",currentId=String(session.profile.id);
   const cached=CACHE.get(groupId);

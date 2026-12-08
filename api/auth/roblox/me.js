@@ -22,14 +22,17 @@ module.exports=async function(req,res){
   const data=await avatarResult.value.json().catch(()=>({}));
   avatarHeadshotUrl=data.data?.[0]?.imageUrl||null;
  }
+ const canonicalId=groupResult.status==="fulfilled"?String(groupResult.value.robloxUserId||session.profile.id):String(session.profile.id);
  const profile={
   ...session.profile,
+  id:canonicalId,
   username:verifiedRobloxUser.name||session.profile.username||"",
   displayName:verifiedRobloxUser.displayName||session.profile.displayName||verifiedRobloxUser.name||session.profile.username||"",
   avatarHeadshotUrl:avatarHeadshotUrl||session.profile.avatar||null
  };
  if(groupResult.status==="fulfilled"){
   const group=groupResult.value;
+  if(canonicalId!==String(session.profile.id)){session.profile.id=canonicalId;cookie(res,"mtp_session",encrypt(session),60*60*24*30);}
   if(!group.verified){
    // A successful Roblox lookup confirmed that this account no longer has
    // an approved group role. Revoke the persistent portal session immediately.

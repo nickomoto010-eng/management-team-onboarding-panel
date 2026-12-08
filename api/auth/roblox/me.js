@@ -13,7 +13,7 @@ module.exports=async function(req,res){
  const [userResult,avatarResult,groupResult]=await Promise.allSettled([
   fetch("https://users.roblox.com/v1/users/"+encodeURIComponent(userId),{headers:{Accept:"application/json"},signal:AbortSignal.timeout(6500)}),
   fetch("https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds="+encodeURIComponent(userId)+"&size=150x150&format=Png&isCircular=true",{headers:{Accept:"application/json"},signal:AbortSignal.timeout(6500)}),
-  getGroupAccess(userId)
+  getGroupAccess(userId,session.profile.username)
  ]);
  let verifiedRobloxUser={};
  if(userResult.status==="fulfilled"&&userResult.value.ok)verifiedRobloxUser=await userResult.value.json().catch(()=>({}));

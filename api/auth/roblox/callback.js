@@ -77,14 +77,35 @@ module.exports=async function(req,res){
   });
   if(!profile.sub)return fail("Roblox sign-in completed, but Roblox did not return a verified account ID.");
 
+  // Some OAuth userinfo responses omit preferred_username. Enrich the
+  // verified profile from Roblox's public user endpoint so group checks
+  // can resolve the canonical platform user ID when needed.
+  let verifiedUsername=String(profile.preferred_username||profile.username||"").trim();
+  let verifiedDisplayName=String(profile.name||profile.nickname||"").trim();
+  if(!verifiedUsername){
+   try{
+    const userResponse=await fetch("https://users.roblox.com/v1/users/"+encodeURIComponent(String(profile.sub)),{
+     headers:{Accept:"application/json","User-Agent":"RandomSupermarketManagementPanel/3.2"},
+     cache:"no-store"
+    });
+    const userData=await userResponse.json().catch(()=>({}));
+    if(userResponse.ok){
+     verifiedUsername=String(userData.name||"").trim();
+     if(!verifiedDisplayName)verifiedDisplayName=String(userData.displayName||userData.name||"").trim();
+    }
+   }catch(error){
+    console.warn("Could not enrich Roblox OAuth profile with its public username:",error.message);
+   }
+  }
+
   // Keep the browser session cookie compact. Roblox OAuth tokens are
   // not needed after /userinfo and can exceed browser cookie size limits.
   // Discard them instead of putting credentials into the client cookie.
   const session={
    profile:{
     id:String(profile.sub),
-    username:profile.preferred_username||"",
-    displayName:profile.name||profile.nickname||"",
+    username:verifiedUsername,
+    displayName:verifiedDisplayName||verifiedUsername,
     profileUrl:profile.profile||("https://www.roblox.com/users/"+profile.sub+"/profile")
    },
    expiresAt:Date.now()+60*60*24*30*1000

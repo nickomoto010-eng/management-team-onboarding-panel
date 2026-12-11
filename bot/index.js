@@ -39,7 +39,9 @@ async function getPanel(panelId) {
   return data;
 }
 function panelEmbed(panel) {
-  return new EmbedBuilder().setColor(0x1678d3).setTitle(panel.title || panel.name || "Random Supermarket Support")
+  const rawColor = String(panel.color || "#1678d3").replace(/^#/, "");
+  const embedColor = /^[0-9a-fA-F]{6}$/.test(rawColor) ? parseInt(rawColor, 16) : 0x1678d3;
+  return new EmbedBuilder().setColor(embedColor).setTitle(panel.title || panel.name || "Random Supermarket Support")
     .setDescription(panel.description || "Choose a ticket type below and our team will assist you.")
     .setFooter({ text: "Random Supermarket · Official Support System" });
 }

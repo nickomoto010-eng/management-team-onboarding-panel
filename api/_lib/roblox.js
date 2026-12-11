@@ -28,6 +28,15 @@ async function getGroupAccess(userId,username=""){
  const rawUserId=String(userId??"").trim();
  if(!/^\d+$/.test(rawUserId))throw new Error("The signed-in Roblox account returned an invalid numeric user ID. Please sign out and reconnect Roblox.");
  const userIdString=encodeURIComponent(rawUserId);
+ // Resolve the OAuth subject to Roblox's canonical public platform user ID.
+ // Roblox OAuth subject IDs are not always accepted by the legacy Groups API.
+ if(!String(username||"").trim()){
+  try{
+   const profileResponse=await fetch("https://users.roblox.com/v1/users/"+encodeURIComponent(rawUserId),{headers:{Accept:"application/json","User-Agent":"RandomSupermarketManagementPanel/3.2"}});
+   const profileData=await profileResponse.json().catch(()=>({}));
+   if(profileResponse.ok)username=String(profileData.name||"").trim();
+  }catch(error){console.warn("Could not resolve Roblox username from OAuth subject:",error.message);}
+ }
  const requestJson=async(url,label)=>{
   let lastError;
   for(let attempt=0;attempt<2;attempt++){
@@ -77,7 +86,7 @@ async function getGroupAccess(userId,username=""){
   // expected by legacy Groups endpoints. Resolve the current OAuth username
   // to its canonical Roblox user ID, then retry both membership endpoints.
   const canonicalUsername=String(username||"").trim();
-  if(!canonicalUsername||!/invalid|does not exist|not found/i.test(primaryError.message||""))throw primaryError;
+  if(!canonicalUsername||!/invalid|does not exist|not found|user.*exist|unknown user|could not find user/i.test(primaryError.message||""))throw primaryError;
   try{
    const response=await fetch("https://users.roblox.com/v1/usernames/users",{
     method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},

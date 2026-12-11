@@ -4,12 +4,13 @@ const {
   Events, GatewayIntentBits, PermissionsBitField, REST, Routes, SlashCommandBuilder
 } = require("discord.js");
 const { createClient } = require("@supabase/supabase-js");
+const WebSocket = require("ws");
 const fs = require("node:fs");
 const path = require("node:path");
 
 const required = ["DISCORD_BOT_TOKEN", "DISCORD_CLIENT_ID", "DISCORD_GUILD_ID", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"];
 for (const key of required) if (!process.env[key]) throw new Error(`Missing required environment variable: ${key}`);
-const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false }, realtime: { transport: WebSocket } });
 const csv = value => (value || "").split(",").map(x => x.trim()).filter(Boolean);
 const PRESIDENTIAL_ROLE_IDS = csv(process.env.PRESIDENTIAL_ROLE_IDS);
 const CLAIM_ROLE_IDS = [...new Set([...PRESIDENTIAL_ROLE_IDS, ...csv(process.env.CLAIM_ROLE_IDS)])];

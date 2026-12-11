@@ -70,14 +70,16 @@ async function openTicket(interaction, panelId, typeId) {
   const type = panel?.types?.find(t => String(t.id) === typeId);
   if (!panel || !type) return interaction.editReply("This ticket option is unavailable. Please contact support.");
   const { data: existing } = await supabase.from("support_tickets").select("id, channel_id, status")
-    .eq("opener_discord_id", interaction.user.id).eq("status", "open").limit(1).maybeSingle();
-  if (existing) return interaction.editReply(`You already have an open ticket: <#${existing.channel_id}>.`);
+    .eq("opener_discord_id", interaction.user.id).eq("status", "open");
+  const openTickets = existing || [];
+  const maxOpen = Math.max(1, Math.min(5, Number(type.maxOpenTickets) || 1));
+  if (openTickets.length >= maxOpen) return interaction.editReply(`You already have ${openTickets.length} open ticket(s). The limit for this ticket type is ${maxOpen}.`);
 
   const guild = interaction.guild;
   const roleIds = Array.isArray(type.roles) ? type.roles.filter(id => /^\d{17,20}$/.test(String(id))) : [];
   const overwrites = [
     { id: guild.roles.everyone.id, deny: [PermissionsBitField.Flags.ViewChannel] },
-    { id: interaction.user.id, allow: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ReadMessageHistory, PermissionsBitField.Flags.AttachFiles] },
+    { id: interaction.user.id, allow: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ReadMessageHistory, ...(type.allowAttachments === false ? [] : [PermissionsBitField.Flags.AttachFiles])] },
     { id: client.user.id, allow: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ReadMessageHistory, PermissionsBitField.Flags.ManageChannels] },
     ...roleIds.map(id => ({ id, allow: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ReadMessageHistory] }))
   ];
@@ -97,8 +99,11 @@ async function openTicket(interaction, panelId, typeId) {
   await logEvent(ticket.id, "opened", interaction.user.id, { channel_id: channel.id, type: type.name });
   const claim = new ButtonBuilder().setCustomId(`rs:claim:${ticket.id}`).setLabel("Claim ticket").setEmoji("🙋").setStyle(ButtonStyle.Success);
   const close = new ButtonBuilder().setCustomId(`rs:close:${ticket.id}`).setLabel("Close ticket").setEmoji("🔒").setStyle(ButtonStyle.Danger);
-  const welcome = new EmbedBuilder().setColor(0x1678d3).setTitle(type.name || "Support ticket")
+  const rawTicketColor = String(type.ticketColor || panel.color || "#1678d3").replace(/^#/, "");
+  const ticketEmbedColor = /^[0-9a-fA-F]{6}$/.test(rawTicketColor) ? parseInt(rawTicketColor, 16) : 0x1678d3;
+  const welcome = new EmbedBuilder().setColor(ticketEmbedColor).setTitle(type.ticketTitle || type.name || "Support ticket")
     .setDescription(type.welcome || "Welcome! A team member will assist you shortly.")
+    .setFooter({ text: type.ticketFooter || "Random Supermarket · Support" })
     .addFields({ name: "Opened by", value: `<@${interaction.user.id}>`, inline: true }, { name: "Status", value: "🟢 Open", inline: true });
   if (type.questions) welcome.addFields({ name: "Please provide these details", value: String(type.questions).slice(0, 1024) });
   const pingText = roleIds.length ? roleIds.map(id => `<@&${id}>`).join(" ") : "";
@@ -118,7 +123,11 @@ async function claimTicket(interaction, ticketId) {
   await interaction.reply({ content: `🙋 Ticket claimed by <@${interaction.user.id}>.` });
 }
 async function closeTicket(interaction, ticketId) {
-  if (!canClaim(interaction.member) && interaction.user.id !== interaction.channel.topic?.match(/opener:(\d+)/)?.[1]) {
+  const openerId = interaction.channel.topic?.match(/opener:(\d+)/)?.[1];
+  const ticketRecord = await supabase.from("support_tickets").select("type_id,panel_id").eq("id", ticketId).maybeSingle();
+  const panelRecord = ticketRecord.data ? await supabase.from("support_panels").select("types").eq("id", ticketRecord.data.panel_id).maybeSingle() : null;
+  const ticketType = panelRecord?.data?.types?.find(t => String(t.id) === String(ticketRecord.data.type_id));
+  if (!canClaim(interaction.member) && !(ticketType?.openerCanClose !== false && interaction.user.id === openerId)) {
     return interaction.reply({ content: "Only the ticket opener or an authorized staff member can close this ticket.", ephemeral: true });
   }
   await interaction.deferReply();

@@ -132,8 +132,10 @@ function createContactSync({ client, supabase }) {
     // Keep the branded cover separate from department cards.
     const embeds = [{
       color: 0x1685D5,
-      title: "🛒 RANDOM SUPERMARKET",
-      description: "**OFFICIAL STAFF CONTACT DIRECTORY**\nA clean, live directory of our leadership and departments.\n\n🔄 Automatically refreshed every 5 minutes\n🏷️ Positions are determined by Discord server roles.",
+      title: "🛒 RANDOM SUPERMARKET CONTACT INFORMATION",
+      description: "**OFFICIAL STAFF DIRECTORY**\nWelcome to the Random Supermarket Contact Information Hub. Find our leadership and department teams below.\n\n🔄 Automatically refreshed every 5 minutes\n🏷️ Positions are determined by Discord server roles.",
+      thumbnail: { url: `attachment://${imageNames.headerLogo}` },
+      image: { url: `attachment://${imageNames.header}` },
       footer: { text: "Random Supermarket • Staff Services" },
       timestamp: checkedAt
     }, ...sections];

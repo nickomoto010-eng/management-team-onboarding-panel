@@ -1,1 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="520" viewBox="0 0 1400 520"><image width="1400" height="520" href="data:image/jpeg;base64,REPLACE_ME"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="520" viewBox="0 0 1400 520">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#06172f"/><stop offset=".55" stop-color="#0b3970"/><stop offset="1" stop-color="#0878bd"/></linearGradient>
+ <linearGradient id="shield" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1b72bb"/><stop offset="1" stop-color="#082b60"/></linearGradient>
+ <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#8bbce5"/></linearGradient>
+</defs>
+<rect width="1400" height="520" rx="34" fill="url(#bg)"/>
+<path d="M0 420 Q360 300 700 430 T1400 390 V520 H0Z" fill="#03152c" opacity=".35"/>
+<rect x="8" y="8" width="1384" height="504" rx="30" fill="none" stroke="#6ccaff" stroke-width="5" opacity=".8"/>
+<g transform="translate(55 55)">
+ <path d="M0 30 L230 30 L230 355 L115 420 L0 355Z" fill="url(#shield)" stroke="#9bdcff" stroke-width="8"/>
+ <path d="M28 100 L202 100 L202 265 L115 320 L28 265Z" fill="#0c4b87" stroke="#b5e4ff" stroke-width="5"/>
+ <path d="M45 160 L185 160 L185 265 L45 265Z" fill="#d9efff"/>
+ <path d="M35 160 L195 160 L175 120 L55 120Z" fill="#f7fbff" stroke="#8bcfff" stroke-width="5"/>
+ <path d="M55 120 V160 M85 120 V160 M115 120 V160 M145 120 V160 M175 120 V160" stroke="#1474ba" stroke-width="16"/>
+ <rect x="105" y="195" width="45" height="70" rx="4" fill="#1679bf"/>
+ <circle cx="138" cy="230" r="4" fill="#fff"/>
+ <path d="M115 345 l15 27 30 4 -22 21 5 30 -28 -14 -27 14 5 -30 -22 -21 30 -4Z" fill="url(#silver)"/>
+ <text x="115" y="82" text-anchor="middle" font-family="Arial, sans-serif" font-size="23" font-weight="bold" fill="#fff">RS</text>
+</g>
+<g font-family="Arial, Helvetica, sans-serif">
+ <text x="355" y="150" font-size="39" font-weight="700" letter-spacing="3" fill="#bfe8ff">RANDOM'S SUPERMARKET</text>
+ <text x="350" y="245" font-size="78" font-weight="800" fill="#fff">CONTACT</text>
+ <text x="350" y="330" font-size="78" font-weight="800" fill="#fff">INFORMATION</text>
+ <rect x="355" y="365" width="700" height="5" rx="2" fill="#65caff"/>
+ <text x="355" y="420" font-size="27" letter-spacing="2" fill="#d8efff">OFFICIAL STAFF DIRECTORY</text>
+ <text x="355" y="465" font-size="19" letter-spacing="3" fill="#9bdcff">LEADERSHIP  |  DEPARTMENTS  |  STAFF SERVICES</text>
+</g></svg>

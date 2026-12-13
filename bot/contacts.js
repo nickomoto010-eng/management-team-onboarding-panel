@@ -192,7 +192,7 @@ function createContactSync({ client, supabase }) {
         const message = String(error?.message || error);
         const limited = /opcode 8.*rate limited|rate limited.*opcode 8/i.test(message);
         if (!limited || attempt === 1) throw error;
-        const match = message.match(/retry after\\s+([0-9.]+)\\s*seconds?/i);
+        const match = message.match(/retry after\s+([0-9.]+)\s*seconds?/i);
         const waitMs = match ? Math.ceil(Number(match[1]) * 1000) + 1000 : 15000;
         console.warn(`Discord rate-limited member fetch (opcode 8); retrying in ${waitMs}ms.`);
         await new Promise(resolve => setTimeout(resolve, waitMs));

@@ -1,5 +1,9 @@
 "use strict";
 
+const fs = require("node:fs");
+const path = require("node:path");
+const sharp = require("sharp");
+
 function clean(value, max = 80) {
   return String(value || "").replace(/[`*_~|]/g, "").slice(0, max);
 }
@@ -19,7 +23,23 @@ function createContactSync({ client, supabase }) {
   let timer = null;
   let busy = false;
 
-  function buildEmbeds(members, checkedAt) {
+  async function buildEmbeds(members, checkedAt) {
+    // Discord does not reliably render SVG URLs in embed images. Convert the
+    // repository's SVG artwork to PNG attachments and reference those files.
+    const files = [];
+    const imageNames = {};
+    for (const category of ROLE_CATEGORIES) {
+      const bannerName = `${category.key}-banner.png`;
+      const iconName = `${category.key}-icon.png`;
+      const bannerPath = path.join(__dirname, "assets", "contact-banners", `${category.key}.svg`);
+      const iconPath = path.join(__dirname, "assets", "rank-icons", `${category.key}.svg`);
+      const [banner, icon] = await Promise.all([
+        sharp(fs.readFileSync(bannerPath)).png().toBuffer(),
+        sharp(fs.readFileSync(iconPath)).png().toBuffer()
+      ]);
+      files.push({ attachment: banner, name: bannerName }, { attachment: icon, name: iconName });
+      imageNames[category.key] = { banner: bannerName, icon: iconName };
+    }
     const sections = [];
     for (const category of ROLE_CATEGORIES) {
       const byRole = new Map();
@@ -59,14 +79,11 @@ function createContactSync({ client, supabase }) {
           title: category.title,
           description: "━━━━━━━━━━━━━━━━━━━━\n**RANDOM SUPERMARKET • STAFF DIRECTORY**\n━━━━━━━━━━━━━━━━━━━━",
           fields: fields.slice(0, 25),
-          thumbnail: { url: category.icon },
-          image: { url: category.banner },
+          thumbnail: { url: `attachment://${imageNames[category.key].icon}` },
+          image: { url: `attachment://${imageNames[category.key].banner}` },
           footer: { text: "Live Discord role directory • Updated automatically" },
           timestamp: checkedAt
         };
-        const iconRole = [...byRole.values()].find(item => item.role.iconURL?.());
-        const iconUrl = iconRole?.role.iconURL?.();
-        if (iconUrl) embed.thumbnail = { url: iconUrl };
         sections.push(embed);
       }
     }
@@ -81,16 +98,18 @@ function createContactSync({ client, supabase }) {
     }
 
     // Keep the branded cover separate from department cards.
-    return [{
+    const embeds = [{
       color: 0x1685D5,
       title: "🛒 RANDOM SUPERMARKET",
       description: "**OFFICIAL STAFF CONTACT DIRECTORY**\nA clean, live directory of our leadership and departments.\n\n🔄 Automatically refreshed every 5 minutes\n🏷️ Positions are determined by Discord server roles.",
       footer: { text: "Random Supermarket • Staff Services" },
       timestamp: checkedAt
     }, ...sections];
+    return { embeds, files };
   }
 
-  async function updateSavedMessage(channel, embeds) {
+  async function updateSavedMessage(channel, payload) {
+    const { embeds, files } = payload;
     const { data: state, error } = await supabase.from("contact_sync_state").select("*").eq("guild_id", guildId).maybeSingle();
     if (error) throw error;
     if (state?.channel_id && state?.message_id) {
@@ -99,12 +118,12 @@ function createContactSync({ client, supabase }) {
         const message = await savedChannel.messages.fetch(state.message_id).catch(() => null);
         if (message) {
           // Discord permits at most 10 embeds per message.
-          await message.edit({ embeds: embeds.slice(0, 10) });
+          await message.edit({ embeds: embeds.slice(0, 10), files });
           return { channelId: savedChannel.id, recreated: false };
         }
       }
       const target = savedChannel?.isTextBased() ? savedChannel : channel;
-      const sent = await target.send({ embeds: embeds.slice(0, 10) });
+      const sent = await target.send({ embeds: embeds.slice(0, 10), files });
       const { error: saveError } = await supabase.from("contact_sync_state").upsert({
         guild_id: guildId, channel_id: target.id, message_id: sent.id,
         group_id: "discord-roles", updated_at: new Date().toISOString()
@@ -112,7 +131,7 @@ function createContactSync({ client, supabase }) {
       if (saveError) throw saveError;
       return { channelId: target.id, recreated: true };
     }
-    const sent = await channel.send({ embeds: embeds.slice(0, 10) });
+    const sent = await channel.send({ embeds: embeds.slice(0, 10), files });
     const { error: saveError } = await supabase.from("contact_sync_state").upsert({
       guild_id: guildId, channel_id: channel.id, message_id: sent.id,
       group_id: "discord-roles", updated_at: new Date().toISOString()
@@ -128,12 +147,12 @@ function createContactSync({ client, supabase }) {
       const guild = await client.guilds.fetch(guildId);
       await guild.members.fetch();
       const members = [...guild.members.cache.values()].filter(member => !member.user.bot);
-      const embeds = buildEmbeds(members, new Date().toISOString());
+      const payload = await buildEmbeds(members, new Date().toISOString());
       const { data: state } = await supabase.from("contact_sync_state").select("channel_id").eq("guild_id", guildId).maybeSingle();
       let channel = fallbackChannel;
       if (state?.channel_id) channel = await client.channels.fetch(state.channel_id).catch(() => fallbackChannel);
       if (!channel?.isTextBased()) throw new Error("The configured Contact Information channel is unavailable.");
-      const posted = await updateSavedMessage(channel, embeds);
+      const posted = await updateSavedMessage(channel, payload);
       return { members: members.length, ...posted };
     } finally {
       busy = false;

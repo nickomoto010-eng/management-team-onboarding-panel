@@ -29,8 +29,11 @@ const commands = [
   new SlashCommandBuilder().setName("verify-roblox-link").setDescription("Verify your Roblox account link using the code from /link-roblox")
 ].map(x => x.toJSON());
 
-function isPresidential(member) {
-  return member?.roles?.cache?.some(role => PRESIDENTIAL_ROLE_IDS.includes(role.id)) || false;
+async function isPresidential(member, discordUserId) {
+  // Explicit role IDs remain an optional fallback, but the primary check uses
+  // the linked Roblox account's current rank in the configured Roblox group.
+  if (member?.roles?.cache?.some(role => PRESIDENTIAL_ROLE_IDS.includes(role.id))) return true;
+  return contacts.hasPresidentialAccess(discordUserId);
 }
 function canClaim(member) {
   return member?.roles?.cache?.some(role => CLAIM_ROLE_IDS.includes(role.id)) || false;
@@ -166,13 +169,13 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.isChatInputCommand()) {
       if (interaction.commandName === "support-bot-status") return interaction.reply({ content: "🟢 Random Supermarket Support bot is online.", ephemeral: true });
       if (interaction.commandName === "synccontacts") {
-        if (!isPresidential(interaction.member)) return interaction.reply({ content: "Only Presidential+ can set up or sync the Contact Information Hub.", ephemeral: true });
+        if (!(await isPresidential(interaction.member, interaction.user.id))) return interaction.reply({ content: "Presidential access is based on your linked Roblox group rank. Use /link-roblox and /verify-roblox-link first, then try again.", ephemeral: true });
         return contacts.syncInChannel(interaction);
       }
       if (interaction.commandName === "link-roblox") return contacts.beginLink(interaction, interaction.options.getString("username", true));
       if (interaction.commandName === "verify-roblox-link") return contacts.verifyLink(interaction);
       if (interaction.commandName === "publish-ticket-panel") {
-        if (!isPresidential(interaction.member)) return interaction.reply({ content: "Only Presidential+ can publish ticket panels.", ephemeral: true });
+        if (!(await isPresidential(interaction.member, interaction.user.id))) return interaction.reply({ content: "Presidential access is based on your linked Roblox group rank. Use /link-roblox and /verify-roblox-link first, then try again.", ephemeral: true });
         return publishPanel(interaction, interaction.options.getString("panel_id", true));
       }
     }

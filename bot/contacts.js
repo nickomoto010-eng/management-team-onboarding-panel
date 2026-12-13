@@ -44,7 +44,6 @@ function createContactSync({ client, supabase }) {
 
     for (const category of ROLE_CATEGORIES) {
       const bannerName = `${category.key}-banner.png`;
-      const iconName = `${category.key}-logo.png`;
       const bannerPath = path.join(__dirname, "assets", "contact-banners", `${category.key}.svg`);
       const iconPath = path.join(__dirname, "assets", "rank-icons", `${category.key}.svg`);
       const [banner, icon] = await Promise.all([
@@ -52,7 +51,7 @@ function createContactSync({ client, supabase }) {
         sharp(fs.readFileSync(iconPath)).png().toBuffer()
       ]);
       const logo = await sharp(icon).resize(220, 220, { fit: "contain" }).png().toBuffer();
-      const combinedBanner = await sharp(banner).composite([{ input: logo, gravity: "northeast", top: 35, left: 0 }]).png().toBuffer();
+      const combinedBanner = await sharp(banner).composite([{ input: logo, top: 35, left: 950 }]).png().toBuffer();
       files.push({ attachment: combinedBanner, name: bannerName });
       imageNames[category.key] = { banner: bannerName, icon: bannerName };
     }

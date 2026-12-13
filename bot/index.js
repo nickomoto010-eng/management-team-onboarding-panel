@@ -16,24 +16,21 @@ const csv = value => (value || "").split(",").map(x => x.trim()).filter(Boolean)
 const PRESIDENTIAL_ROLE_IDS = csv(process.env.PRESIDENTIAL_ROLE_IDS);
 const CLAIM_ROLE_IDS = [...new Set([...PRESIDENTIAL_ROLE_IDS, ...csv(process.env.CLAIM_ROLE_IDS)])];
 const LOG_CHANNEL_ID = process.env.SUPPORT_LOG_CHANNEL_ID || "";
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] });
-const contacts = createContactSync({ client, supabase, isPresidential, groupId: process.env.ROBLOX_GROUP_ID || "188626462" });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] });
+const contacts = createContactSync({ client, supabase });
 
 const commands = [
   new SlashCommandBuilder().setName("publish-ticket-panel").setDescription("Publish a configured Random Supermarket ticket panel")
     .addStringOption(o => o.setName("panel_id").setDescription("Panel ID from the support dashboard").setRequired(true)),
   new SlashCommandBuilder().setName("support-bot-status").setDescription("Check the support bot connection"),
   new SlashCommandBuilder().setName("synccontacts").setDescription("Create or refresh the live Roblox Contact Information Hub"),
-  new SlashCommandBuilder().setName("link-roblox").setDescription("Start linking your Roblox account for rank-change DMs")
-    .addStringOption(o => o.setName("username").setDescription("Your exact Roblox username").setRequired(true)),
-  new SlashCommandBuilder().setName("verify-roblox-link").setDescription("Verify your Roblox account link using the code from /link-roblox")
 ].map(x => x.toJSON());
 
-async function isPresidential(member, discordUserId) {
-  // Explicit role IDs remain an optional fallback, but the primary check uses
-  // the linked Roblox account's current rank in the configured Roblox group.
-  if (member?.roles?.cache?.some(role => PRESIDENTIAL_ROLE_IDS.includes(role.id))) return true;
-  return contacts.hasPresidentialAccess(discordUserId);
+function isPresidential(member) {
+  const names = ["store chairman", "vice chairman", "president", "vice president"];
+  return member?.roles?.cache?.some(role =>
+    PRESIDENTIAL_ROLE_IDS.includes(role.id) || names.includes(String(role.name || "").trim().toLowerCase())
+  ) || false;
 }
 function canClaim(member) {
   return member?.roles?.cache?.some(role => CLAIM_ROLE_IDS.includes(role.id)) || false;
@@ -169,11 +166,9 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.isChatInputCommand()) {
       if (interaction.commandName === "support-bot-status") return interaction.reply({ content: "🟢 Random Supermarket Support bot is online.", ephemeral: true });
       if (interaction.commandName === "synccontacts") {
-        if (!(await isPresidential(interaction.member, interaction.user.id))) return interaction.reply({ content: "Presidential access is based on your linked Roblox group rank. Use /link-roblox and /verify-roblox-link first, then try again.", ephemeral: true });
+        if (!isPresidential(interaction.member)) return interaction.reply({ content: "You need a Presidential Discord role (Store Chairman, Vice Chairman, President, or Vice President) to use this command.", ephemeral: true });
         return contacts.syncInChannel(interaction);
       }
-      if (interaction.commandName === "link-roblox") return contacts.beginLink(interaction, interaction.options.getString("username", true));
-      if (interaction.commandName === "verify-roblox-link") return contacts.verifyLink(interaction);
       if (interaction.commandName === "publish-ticket-panel") {
         if (!(await isPresidential(interaction.member, interaction.user.id))) return interaction.reply({ content: "Presidential access is based on your linked Roblox group rank. Use /link-roblox and /verify-roblox-link first, then try again.", ephemeral: true });
         return publishPanel(interaction, interaction.options.getString("panel_id", true));

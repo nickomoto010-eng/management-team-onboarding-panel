@@ -29,7 +29,7 @@ const commands = [
 async function isPresidential(interaction) {
   // Fetch fresh server roles instead of relying on the partial interaction payload.
   const member = await interaction.guild.members.fetch({ user: interaction.user.id, force: true });
-  const presidentialName = /president|chairman/i;
+  const presidentialName = /president|chairperson|chairman/i;
   return member.roles.cache.some(role =>
     PRESIDENTIAL_ROLE_IDS.includes(role.id) ||
     presidentialName.test(String(role.name || ""))

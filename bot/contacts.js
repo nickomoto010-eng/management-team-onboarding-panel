@@ -112,7 +112,8 @@ function createContactSync({ client, supabase }) {
           title: category.title,
           description: "━━━━━━━━━━━━━━━━━━━━\n**RANDOM SUPERMARKET • STAFF DIRECTORY**\n━━━━━━━━━━━━━━━━━━━━",
           fields: fields.slice(0, 25),
-          thumbnail: { url: `attachment://${imageNames[category.key].icon}` },\n          image: { url: `attachment://${imageNames[category.key].banner}` },
+          thumbnail: { url: `attachment://${imageNames[category.key].icon}` },
+          image: { url: `attachment://${imageNames[category.key].banner}` },
           footer: { text: "Live Discord role directory • Updated automatically" },
           timestamp: checkedAt
         };

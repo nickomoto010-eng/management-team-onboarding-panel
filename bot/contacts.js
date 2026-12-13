@@ -15,7 +15,7 @@ function categoryFor(roleName) {
   if (/staffing|recruit/.test(n)) return "👥 Staffing Department";
   if (/public relations|\brelations\b|pr department/.test(n)) return "📢 Public Relations Department";
   if (/engineer|development|developer/.test(n)) return "🛠️ Development & Engineering Division";
-  return "🏬 Other Group Leadership";
+  return null;
 }
 async function robloxJson(url, options = {}) {
   const response = await fetch(url, { ...options, headers: { "Content-Type": "application/json", ...(options.headers || {}) } });
@@ -53,6 +53,7 @@ function makeContactEmbeds(members, checkedAt, groupId) {
   const groups = new Map();
   for (const m of members) {
     const category = categoryFor(m.roleName);
+    if (!category) continue; // Keep this directory focused on corporate leadership and department leadership.
     if (!groups.has(category)) groups.set(category, []);
     groups.get(category).push(m);
   }
@@ -61,7 +62,8 @@ function makeContactEmbeds(members, checkedAt, groupId) {
     list.sort((a,b) => b.rank-a.rank || a.username.localeCompare(b.username));
     let lines = "";
     for (const m of list) {
-      const line = `• [${safeText(m.displayName, 40)}](https://www.roblox.com/users/${m.id}/profile) — **${safeText(m.roleName, 60)}** (@${safeText(m.username, 40)})`;
+      const discordContact = m.discordUserId ? `<@${m.discordUserId}> · ` : "";
+      const line = `• ${discordContact}[${safeText(m.displayName, 40)}](https://www.roblox.com/users/${m.id}/profile) — **${safeText(m.roleName, 60)}** (@${safeText(m.username, 40)})`;
       if ((lines + "\n" + line).length > 1000) {
         fields.push({ name: category, value: lines || "No listed members." });
         lines = "";
@@ -164,6 +166,10 @@ function createContactSync({ client, supabase, isPresidential, groupId }) {
     busy = true;
     try {
       const members = await fetchGroupMembers(groupId);
+      const { data: links, error: linksError } = await supabase.from("roblox_discord_links").select("roblox_user_id,discord_user_id");
+      if (linksError) throw linksError;
+      const linkMap = new Map((links || []).map(link => [String(link.roblox_user_id), String(link.discord_user_id)]));
+      for (const member of members) member.discordUserId = linkMap.get(member.id) || null;
       const changes = await saveSnapshot(members, notifyChanges);
       const embeds = makeContactEmbeds(members, new Date().toISOString(), groupId);
       const { data: state } = await supabase.from("contact_sync_state").select("channel_id").eq("guild_id", guildId).maybeSingle();

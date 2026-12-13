@@ -112,8 +112,9 @@ function createContactSync({ client, supabase, isPresidential, groupId }) {
       if (old && (Number(old.rank_number) !== m.rank || String(old.rank_name) !== m.roleName)) changes.push({ member: m, old });
     }
     const rows = members.map(m => ({
-      guild_id: guildId, roblox_user_id: m.id, username: m.username,
-      rank_number: m.rank, rank_name: m.roleName, checked_at: new Date().toISOString()
+      guild_id: guildId, roblox_user_id: m.id, username: m.username, roblox_username: m.username,
+      rank_number: m.rank, rank_id: m.rank, rank_name: m.roleName,
+      checked_at: new Date().toISOString(), last_checked_at: new Date().toISOString()
     }));
     for (let i=0;i<rows.length;i+=500) {
       const { error } = await supabase.from("roblox_rank_snapshots").upsert(rows.slice(i,i+500), { onConflict: "guild_id,roblox_user_id" });

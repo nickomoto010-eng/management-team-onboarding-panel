@@ -181,13 +181,32 @@ function createContactSync({ client, supabase }) {
     return { channelId: channel.id, recreated: true };
   }
 
+  async function fetchGuildMembersWithRetry(guild) {
+    // Discord can temporarily rate-limit Gateway opcode 8 (Request Guild Members).
+    // Respect the retry delay instead of failing the whole contact sync immediately.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        await guild.members.fetch();
+        return [...guild.members.cache.values()].filter(member => !member.user.bot);
+      } catch (error) {
+        const message = String(error?.message || error);
+        const limited = /opcode 8.*rate limited|rate limited.*opcode 8/i.test(message);
+        if (!limited || attempt === 1) throw error;
+        const match = message.match(/retry after\\s+([0-9.]+)\\s*seconds?/i);
+        const waitMs = match ? Math.ceil(Number(match[1]) * 1000) + 1000 : 15000;
+        console.warn(`Discord rate-limited member fetch (opcode 8); retrying in ${waitMs}ms.`);
+        await new Promise(resolve => setTimeout(resolve, waitMs));
+      }
+    }
+    throw new Error("Discord member fetch was rate limited. Please retry shortly.");
+  }
+
   async function performSync(fallbackChannel) {
     if (busy) return null;
     busy = true;
     try {
       const guild = await client.guilds.fetch(guildId);
-      await guild.members.fetch();
-      const members = [...guild.members.cache.values()].filter(member => !member.user.bot);
+      const members = await fetchGuildMembersWithRetry(guild);
       const payload = await buildEmbeds(members, new Date().toISOString());
       const { data: state } = await supabase.from("contact_sync_state").select("channel_id").eq("guild_id", guildId).maybeSingle();
       let channel = fallbackChannel;

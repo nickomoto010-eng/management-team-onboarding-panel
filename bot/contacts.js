@@ -111,8 +111,19 @@ function createContactSync({ client, supabase }) {
           };
         });
       } else {
-        fields = [...byRole.values()]
-          .sort((a, b) => b.role.position - a.role.position)
+        const orderedRoles = category.key === "chief"
+          ? [...byRole.values()].sort((a, b) => {
+              const order = name => {
+                const roleName = normalizeRole(name);
+                if (/^(ceo|chief executive officer)$/.test(roleName)) return 0;
+                if (/^(coo|chief operating officer)$/.test(roleName)) return 1;
+                if (/^(cao|chief administrative officer)$/.test(roleName)) return 2;
+                return 3;
+              };
+              return order(a.role.name) - order(b.role.name) || b.role.position - a.role.position;
+            })
+          : [...byRole.values()].sort((a, b) => b.role.position - a.role.position);
+        fields = orderedRoles
           .map(({ role, members: roleMembers }) => {
             const sorted = [...new Map(roleMembers.map(member => [member.id, member])).values()]
               .sort((a, b) => a.displayName.localeCompare(b.displayName));

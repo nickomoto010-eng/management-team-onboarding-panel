@@ -25,6 +25,12 @@ async function robloxJson(url, options = {}) {
   }
   return response.json();
 }
+async function fetchRobloxGroupRank(userId, groupId) {
+  const result = await robloxJson(`https://groups.roblox.com/v2/users/${encodeURIComponent(userId)}/groups/roles`);
+  const membership = (result.data || []).find(item => String(item.group?.id) === String(groupId));
+  if (!membership?.role) return null;
+  return { rank: Number(membership.role.rank || 0), roleName: String(membership.role.name || "Member") };
+}
 async function fetchGroupMembers(groupId) {
   const members = [];
   let cursor = "";
@@ -194,6 +200,23 @@ function createContactSync({ client, supabase, isPresidential, groupId }) {
     }
   }
 
+  const presidentialRankNames = (process.env.PRESIDENTIAL_ROBLOX_RANKS || "Store Chairman,Vice Chairman,President,Vice President,Owner")
+    .split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
+  const rankCache = new Map();
+  async function hasPresidentialAccess(discordUserId) {
+    const { data: link, error } = await supabase.from("roblox_discord_links")
+      .select("roblox_user_id").eq("discord_user_id", String(discordUserId)).maybeSingle();
+    if (error) throw error;
+    if (!link?.roblox_user_id) return false;
+    const key = String(link.roblox_user_id);
+    const cached = rankCache.get(key);
+    if (cached && Date.now() - cached.checkedAt < 60000) return cached.allowed;
+    const current = await fetchRobloxGroupRank(key, groupId);
+    const allowed = Boolean(current && presidentialRankNames.includes(current.roleName.trim().toLowerCase()));
+    rankCache.set(key, { allowed, checkedAt: Date.now() });
+    return allowed;
+  }
+
   async function beginLink(interaction, username) {
     await interaction.deferReply({ ephemeral: true });
     try {
@@ -256,7 +279,7 @@ function createContactSync({ client, supabase, isPresidential, groupId }) {
     console.log(`Contact hub auto-sync enabled (every ${Math.round(intervalMs/60000)} minute(s)).`);
   }
 
-  return { syncInChannel, beginLink, verifyLink, startPolling };
+  return { syncInChannel, beginLink, verifyLink, startPolling, hasPresidentialAccess };
 }
 
 module.exports = { createContactSync };

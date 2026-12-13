@@ -26,11 +26,14 @@ const commands = [
   new SlashCommandBuilder().setName("synccontacts").setDescription("Create or refresh the live Roblox Contact Information Hub"),
 ].map(x => x.toJSON());
 
-function isPresidential(member) {
+async function isPresidential(interaction) {
   const names = ["store chairman", "vice chairman", "president", "vice president"];
-  return member?.roles?.cache?.some(role =>
+  // Fetch the full GuildMember: interaction.member can be a raw API object
+  // whose roles are IDs rather than a Discord.js role cache.
+  const member = await interaction.guild.members.fetch(interaction.user.id);
+  return member.roles.cache.some(role =>
     PRESIDENTIAL_ROLE_IDS.includes(role.id) || names.includes(String(role.name || "").trim().toLowerCase())
-  ) || false;
+  );
 }
 function canClaim(member) {
   return member?.roles?.cache?.some(role => CLAIM_ROLE_IDS.includes(role.id)) || false;
@@ -166,7 +169,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.isChatInputCommand()) {
       if (interaction.commandName === "support-bot-status") return interaction.reply({ content: "🟢 Random Supermarket Support bot is online.", ephemeral: true });
       if (interaction.commandName === "synccontacts") {
-        if (!isPresidential(interaction.member)) return interaction.reply({ content: "You need a Presidential Discord role (Store Chairman, Vice Chairman, President, or Vice President) to use this command.", ephemeral: true });
+        if (!(await isPresidential(interaction))) return interaction.reply({ content: "You need a Presidential Discord role (Store Chairman, Vice Chairman, President, or Vice President) to use this command.", ephemeral: true });
         return contacts.syncInChannel(interaction);
       }
       if (interaction.commandName === "publish-ticket-panel") {

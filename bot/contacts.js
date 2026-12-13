@@ -29,16 +29,16 @@ function createContactSync({ client, supabase }) {
     const files = [];
     const imageNames = {};
     for (const category of ROLE_CATEGORIES) {
-      const bannerName = `${category.key}-banner.png`;
-      const iconName = `${category.key}-icon.png`;
+      const artworkName = `${category.key}-artwork.png`;
       const bannerPath = path.join(__dirname, "assets", "contact-banners", `${category.key}.svg`);
       const iconPath = path.join(__dirname, "assets", "rank-icons", `${category.key}.svg`);
       const [banner, icon] = await Promise.all([
         sharp(fs.readFileSync(bannerPath)).png().toBuffer(),
         sharp(fs.readFileSync(iconPath)).png().toBuffer()
       ]);
-      files.push({ attachment: banner, name: bannerName }, { attachment: icon, name: iconName });
-      imageNames[category.key] = { banner: bannerName, icon: iconName };
+      const artwork = await sharp(banner).composite([{ input: icon, gravity: "northeast" }]).png().toBuffer();
+      files.push({ attachment: artwork, name: artworkName });
+      imageNames[category.key] = { banner: artworkName, icon: artworkName };
     }
     const sections = [];
     for (const category of ROLE_CATEGORIES) {

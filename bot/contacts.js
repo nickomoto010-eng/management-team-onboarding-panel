@@ -5,7 +5,7 @@ const path = require("node:path");
 const sharp = require("sharp");
 
 function normalizeRole(value) {
-  return String(value || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/\\s+/g, " ");
+  return String(value || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
 }
 
 function clean(value, max = 80) {
@@ -147,7 +147,7 @@ function createContactSync({ client, supabase }) {
             const replacement = await savedChannel.send({ embeds: embeds.slice(0, 10), files });
             const { error: replaceError } = await supabase.from("contact_sync_state").upsert({
               guild_id: guildId, channel_id: savedChannel.id, message_id: replacement.id,
-              group_id: "discord-roles", updated_at: new Date().toISOString()
+              roblox_group_id: "188626462", last_synced_at: new Date().toISOString()
             }, { onConflict: "guild_id" });
             if (replaceError) throw replaceError;
             await message.delete().catch(() => null);

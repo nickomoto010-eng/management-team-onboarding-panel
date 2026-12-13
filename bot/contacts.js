@@ -5,12 +5,12 @@ function clean(value, max = 80) {
 }
 
 const ROLE_CATEGORIES = [
-  { title: "👑 Presidential Board", match: n => /^(store )?(chairman|vice chairman|president|vice president)$/.test(n) },
-  { title: "🏢 Chief Board", match: n => /^(ceo|coo|cao|chief executive officer|chief operating officer|chief administrative officer)$/.test(n) },
-  { title: "💼 Executive Team", match: n => /board of executives|executive director|senior executive|store executive/.test(n) },
-  { title: "👥 Staffing Department", match: n => /staffing lead|staffing co-lead|staffing department/.test(n) },
-  { title: "📢 Public Relations Department", match: n => /public relations lead|public relations co-lead|public relations department/.test(n) },
-  { title: "🛠️ Development & Engineering Division", match: n => /head of engineers|server engineer|engineer/.test(n) }
+  { key: "presidential", title: "👑 Presidential Board", color: 0xF1C40F, match: n => /^(store )?(chairman|vice chairman|president|vice president)$/.test(n) },
+  { key: "chief", title: "🏛️ Chief Board", color: 0xE74C3C, match: n => /^(ceo|coo|cao|chief executive officer|chief operating officer|chief administrative officer)$/.test(n) },
+  { key: "executive", title: "💼 Executive Team", color: 0x9B59B6, match: n => /board of executives|executive director|senior executive|store executive/.test(n) },
+  { key: "staffing", title: "👥 Staffing Department", color: 0x3498DB, match: n => /staffing lead|staffing co-lead|staffing department/.test(n) },
+  { key: "relations", title: "📣 Public Relations Department", color: 0xE84393, match: n => /public relations lead|public relations co-lead|public relations department/.test(n) },
+  { key: "engineering", title: "🛠️ Development & Engineering Division", color: 0x16A085, match: n => /head of engineers|head engineer|server engineer|engineer/.test(n) }
 ];
 
 function createContactSync({ client, supabase }) {
@@ -20,43 +20,72 @@ function createContactSync({ client, supabase }) {
   let busy = false;
 
   function buildEmbeds(members, checkedAt) {
-    const groups = new Map(ROLE_CATEGORIES.map(category => [category.title, []]));
-    for (const member of members) {
-      const roles = [...member.roles.cache.values()].filter(role => role.id !== member.guild.id);
-      for (const role of roles) {
-        const category = ROLE_CATEGORIES.find(item => item.match(role.name.trim().toLowerCase()));
-        if (category) groups.get(category.title).push({ member, role });
-      }
-    }
-    const fields = [];
-    for (const [title, entries] of groups) {
-      const unique = new Map();
-      for (const entry of entries) unique.set(entry.member.id + ":" + entry.role.id, entry);
-      const sorted = [...unique.values()].sort((a,b) => a.role.position - b.role.position || a.member.displayName.localeCompare(b.member.displayName));
-      let lines = "";
-      for (const { member, role } of sorted) {
-        const line = `• <@${member.id}> — **${clean(role.name, 60)}**`;
-        if ((lines + "\\n" + line).length > 1000) {
-          fields.push({ name: title, value: lines || "No listed members." });
-          lines = "";
+    const sections = [];
+    for (const category of ROLE_CATEGORIES) {
+      const byRole = new Map();
+      for (const member of members) {
+        const roles = [...member.roles.cache.values()]
+          .filter(role => role.id !== member.guild.id && category.match(role.name.trim().toLowerCase()));
+
+        // Engineering roles are hierarchical: show exactly one, highest-priority role per member.
+        const selectedRoles = category.key === "engineering"
+          ? roles.sort((a, b) => {
+              const priority = name => /head of engineers|head engineer/i.test(name) ? 3 : /server engineer/i.test(name) ? 2 : 1;
+              return priority(b.name) - priority(a.name) || b.position - a.position;
+            }).slice(0, 1)
+          : roles;
+
+        for (const role of selectedRoles) {
+          if (!byRole.has(role.id)) byRole.set(role.id, { role, members: [] });
+          byRole.get(role.id).members.push(member);
         }
-        lines += (lines ? "\\n" : "") + line;
       }
-      if (lines) fields.push({ name: title, value: lines });
+
+      const fields = [...byRole.values()]
+        .sort((a, b) => b.role.position - a.role.position)
+        .map(({ role, members: roleMembers }) => {
+          const sorted = [...new Map(roleMembers.map(member => [member.id, member])).values()]
+            .sort((a, b) => a.displayName.localeCompare(b.displayName));
+          return {
+            name: `✦ ${clean(role.name, 70)}  ·  ${sorted.length}`,
+            value: sorted.map(member => `▸ <@${member.id}>`).join("\n").slice(0, 1024) || "_No members assigned._",
+            inline: false
+          };
+        });
+
+      if (fields.length) {
+        const embed = {
+          color: category.color,
+          title: category.title,
+          description: "━━━━━━━━━━━━━━━━━━━━\n**RANDOM SUPERMARKET • STAFF DIRECTORY**\n━━━━━━━━━━━━━━━━━━━━",
+          fields: fields.slice(0, 25),
+          footer: { text: "Live Discord role directory • Updated automatically" },
+          timestamp: checkedAt
+        };
+        const iconRole = [...byRole.values()].find(item => item.role.iconURL?.());
+        const iconUrl = iconRole?.role.iconURL?.();
+        if (iconUrl) embed.thumbnail = { url: iconUrl };
+        sections.push(embed);
+      }
     }
-    if (!fields.length) fields.push({ name: "Directory", value: "No matching Discord roles or members were found." });
-    const embeds = [];
-    for (let i = 0; i < fields.length; i += 25) {
-      embeds.push({
-        color: 0x1685d5,
-        title: "📞 RANDOM SUPERMARKET CONTACT INFORMATION HUB",
-        description: "Live staff directory. **All positions and access are based on Discord server roles**, not Roblox group ranks. Assign or change a member's Discord roles to update this directory.",
-        fields: fields.slice(i, i + 25),
-        footer: { text: "Random Supermarket • Discord role sync enabled" },
+
+    if (!sections.length) {
+      sections.push({
+        color: 0x1685D5,
+        title: "📇 Random Supermarket • Contact Directory",
+        description: "No matching staff roles were found. Check that the Discord roles use the configured department/rank names.",
         timestamp: checkedAt
       });
     }
-    return embeds;
+
+    // Keep the branded cover separate from department cards.
+    return [{
+      color: 0x1685D5,
+      title: "🛒 RANDOM SUPERMARKET",
+      description: "**OFFICIAL STAFF CONTACT DIRECTORY**\nA clean, live directory of our leadership and departments.\n\n🔄 Automatically refreshed every 5 minutes\n🏷️ Positions are determined by Discord server roles.",
+      footer: { text: "Random Supermarket • Staff Services" },
+      timestamp: checkedAt
+    }, ...sections];
   }
 
   async function updateSavedMessage(channel, embeds) {
@@ -67,12 +96,13 @@ function createContactSync({ client, supabase }) {
       if (savedChannel?.isTextBased()) {
         const message = await savedChannel.messages.fetch(state.message_id).catch(() => null);
         if (message) {
-          await message.edit({ embeds });
+          // Discord permits at most 10 embeds per message.
+          await message.edit({ embeds: embeds.slice(0, 10) });
           return { channelId: savedChannel.id, recreated: false };
         }
       }
       const target = savedChannel?.isTextBased() ? savedChannel : channel;
-      const sent = await target.send({ embeds });
+      const sent = await target.send({ embeds: embeds.slice(0, 10) });
       const { error: saveError } = await supabase.from("contact_sync_state").upsert({
         guild_id: guildId, channel_id: target.id, message_id: sent.id,
         group_id: "discord-roles", updated_at: new Date().toISOString()
@@ -80,7 +110,7 @@ function createContactSync({ client, supabase }) {
       if (saveError) throw saveError;
       return { channelId: target.id, recreated: true };
     }
-    const sent = await channel.send({ embeds });
+    const sent = await channel.send({ embeds: embeds.slice(0, 10) });
     const { error: saveError } = await supabase.from("contact_sync_state").upsert({
       guild_id: guildId, channel_id: channel.id, message_id: sent.id,
       group_id: "discord-roles", updated_at: new Date().toISOString()
@@ -113,10 +143,10 @@ function createContactSync({ client, supabase }) {
     try {
       const result = await performSync(interaction.channel);
       if (!result) return interaction.editReply("A contact sync is already running. Please wait a moment.");
-      await interaction.editReply(`✅ Contact Information Hub synced using Discord roles. **${result.members}** server members checked. Message: <#${result.channelId}>.${result.recreated ? " A new permanent message was created." : " The existing message was updated."}`);
+      await interaction.editReply(`✅ **Contact Directory refreshed!** Checked ${result.members} Discord members. Updated <#${result.channelId}>.${result.recreated ? " A new directory message was created." : " The existing directory was redesigned and updated."}`);
     } catch (error) {
       console.error("Contact sync failed:", error);
-      await interaction.editReply(`❌ Contact sync failed: ${String(error.message || error).slice(0, 700)}. Check the bot's Server Members Intent and channel permissions.`);
+      await interaction.editReply(`❌ Contact sync failed: ${String(error.message || error).slice(0, 700)}. Check the bot's Server Members Intent, channel permissions, and Supabase service-role access.`);
     }
   }
 

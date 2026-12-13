@@ -32,14 +32,9 @@ function createContactSync({ client, supabase }) {
     // upper-right of an embed, so department logos stay at the TOP instead of
     // being buried in the large banner image.
     const files = [];
-    const imageNames = { header: "contact-information-header.png", headerLogo: "presidential-logo.png" };
+    const imageNames = { header: "contact-information-header.png" };
     const headerPath = path.join(__dirname, "assets", "contact-banners", "contact-header.svg");
-    const presidentialLogoPath = path.join(__dirname, "assets", "rank-icons", "presidential.svg");
-    const [headerBase, headerLogo] = await Promise.all([
-      sharp(fs.readFileSync(headerPath)).png().toBuffer(),
-      sharp(fs.readFileSync(presidentialLogoPath)).resize(220, 220, { fit: "contain" }).png().toBuffer()
-    ]);
-    const headerPng = await sharp(headerBase).composite([{ input: headerLogo, top: 100, left: 1080 }]).png().toBuffer();
+    const headerPng = await sharp(fs.readFileSync(headerPath)).png().toBuffer();
     files.push({ attachment: headerPng, name: imageNames.header });
 
     for (const category of ROLE_CATEGORIES) {
@@ -135,7 +130,6 @@ function createContactSync({ client, supabase }) {
       color: 0x1685D5,
       title: "🛒 RANDOM SUPERMARKET CONTACT INFORMATION",
       description: "**OFFICIAL STAFF DIRECTORY**\nWelcome to the Random Supermarket Contact Information Hub. Find our leadership and department teams below.\n\n🔄 Automatically refreshed every 5 minutes\n🏷️ Positions are determined by Discord server roles.",
-      thumbnail: { url: `attachment://${imageNames.header}` },
       image: { url: `attachment://${imageNames.header}` },
       footer: { text: "Random Supermarket • Staff Services" },
       timestamp: checkedAt

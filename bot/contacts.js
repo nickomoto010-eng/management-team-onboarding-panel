@@ -28,21 +28,32 @@ function createContactSync({ client, supabase }) {
   let busy = false;
 
   async function buildEmbeds(members, checkedAt) {
-    // Discord does not reliably render SVG URLs in embed images. Convert the
-    // repository's SVG artwork to PNG attachments and reference those files.
+    // Convert SVG artwork to PNG attachments. Discord thumbnails render in the
+    // upper-right of an embed, so department logos stay at the TOP instead of
+    // being buried in the large banner image.
     const files = [];
-    const imageNames = {};
+    const imageNames = { header: "contact-information-header.png", headerLogo: "presidential-logo.png" };
+    const headerPath = path.join(__dirname, "assets", "contact-banners", "contact-header.svg");
+    const presidentialLogoPath = path.join(__dirname, "assets", "rank-icons", "presidential.svg");
+    const [headerPng, headerLogoPng] = await Promise.all([
+      sharp(fs.readFileSync(headerPath)).png().toBuffer(),
+      sharp(fs.readFileSync(presidentialLogoPath)).png().toBuffer()
+    ]);
+    files.push({ attachment: headerPng, name: imageNames.header });
+    files.push({ attachment: headerLogoPng, name: imageNames.headerLogo });
+
     for (const category of ROLE_CATEGORIES) {
-      const artworkName = `${category.key}-artwork.png`;
+      const bannerName = `${category.key}-banner.png`;
+      const iconName = `${category.key}-logo.png`;
       const bannerPath = path.join(__dirname, "assets", "contact-banners", `${category.key}.svg`);
       const iconPath = path.join(__dirname, "assets", "rank-icons", `${category.key}.svg`);
       const [banner, icon] = await Promise.all([
         sharp(fs.readFileSync(bannerPath)).png().toBuffer(),
         sharp(fs.readFileSync(iconPath)).png().toBuffer()
       ]);
-      const artwork = await sharp(banner).composite([{ input: icon, gravity: "northeast" }]).png().toBuffer();
-      files.push({ attachment: artwork, name: artworkName });
-      imageNames[category.key] = { banner: artworkName, icon: artworkName };
+      files.push({ attachment: banner, name: bannerName });
+      files.push({ attachment: icon, name: iconName });
+      imageNames[category.key] = { banner: bannerName, icon: iconName };
     }
     const sections = [];
     for (const category of ROLE_CATEGORIES) {
@@ -101,7 +112,7 @@ function createContactSync({ client, supabase }) {
           title: category.title,
           description: "━━━━━━━━━━━━━━━━━━━━\n**RANDOM SUPERMARKET • STAFF DIRECTORY**\n━━━━━━━━━━━━━━━━━━━━",
           fields: fields.slice(0, 25),
-          image: { url: `attachment://${imageNames[category.key].banner}` },
+          thumbnail: { url: `attachment://${imageNames[category.key].icon}` },\n          image: { url: `attachment://${imageNames[category.key].banner}` },
           footer: { text: "Live Discord role directory • Updated automatically" },
           timestamp: checkedAt
         };

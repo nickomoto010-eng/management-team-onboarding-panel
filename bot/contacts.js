@@ -72,7 +72,30 @@ function createContactSync({ client, supabase }) {
       }
 
       let fields;
-      if (category.key === "presidential") {
+      if (category.key === "chief") {
+        // Always include the Chief Operating Officer position, even when vacant.
+        const cooEntries = [...byRole.values()].filter(entry =>
+          /^(coo|chief operating officer)$/.test(normalizeRole(entry.role.name))
+        );
+        const cooMembers = [...new Map(cooEntries.flatMap(entry => entry.members).map(member => [member.id, member])).values()]
+          .sort((a, b) => a.displayName.localeCompare(b.displayName));
+        fields = [{
+          name: `✦ Chief Operating Officer  ·  ${cooMembers.length}`,
+          value: cooMembers.length ? cooMembers.map(member => `▸ <@${member.id}>`).join("\\n").slice(0, 1024) : "_Vacant — no members assigned._",
+          inline: false
+        }, ...[...byRole.values()]
+          .filter(entry => !/^(coo|chief operating officer)$/.test(normalizeRole(entry.role.name)))
+          .sort((a, b) => b.role.position - a.role.position)
+          .map(({ role, members: roleMembers }) => {
+            const sorted = [...new Map(roleMembers.map(member => [member.id, member])).values()]
+              .sort((a, b) => a.displayName.localeCompare(b.displayName));
+            return {
+              name: `✦ ${clean(role.name, 70)}  ·  ${sorted.length}`,
+              value: sorted.map(member => `▸ <@${member.id}>`).join("\\n").slice(0, 1024) || "_No members assigned._",
+              inline: false
+            };
+          })];
+      } else if (category.key === "presidential") {
         // Always display all four Presidential Board positions, even when vacant.
         const presidentialRanks = ["Store Chairman", "Vice Chairperson", "President", "Vice President"];
         fields = presidentialRanks.map(rankName => {

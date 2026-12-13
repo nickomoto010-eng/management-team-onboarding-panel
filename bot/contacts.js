@@ -13,7 +13,7 @@ function clean(value, max = 80) {
 }
 
 const ROLE_CATEGORIES = [
-  { key: "presidential", title: "👑 Presidential Board", color: 0xF1C40F, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/presidential.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/presidential.svg", match: n => /^(store chairman|vice chairman|president|vice president)$/.test(normalizeRole(n)) || /presidential board|presidential team/.test(normalizeRole(n)) },
+  { key: "presidential", title: "👑 Presidential Board", color: 0xF1C40F, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/presidential.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/presidential.svg", match: n => /^(store chairman|vice chairperson|president|vice president)$/.test(normalizeRole(n)) || /presidential board|presidential team/.test(normalizeRole(n)) },
   { key: "chief", title: "🏛️ Chief Board", color: 0xE74C3C, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/chief.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/chief.svg", match: n => /^(ceo|coo|cao|chief executive officer|chief operating officer|chief administrative officer)$/.test(normalizeRole(n)) },
   { key: "executive", title: "💼 Executive Team", color: 0x9B59B6, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/executive.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/executive.svg", match: n => /board of executives|executive director|senior executive|store executive/.test(normalizeRole(n)) },
   { key: "staffing", title: "👥 Staffing Department", color: 0x3498DB, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/staffing.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/staffing.svg", match: n => /staffing lead|staffing co lead|staffing department/.test(normalizeRole(n)) },
@@ -65,17 +65,35 @@ function createContactSync({ client, supabase }) {
         }
       }
 
-      const fields = [...byRole.values()]
-        .sort((a, b) => b.role.position - a.role.position)
-        .map(({ role, members: roleMembers }) => {
-          const sorted = [...new Map(roleMembers.map(member => [member.id, member])).values()]
+      let fields;
+      if (category.key === "presidential") {
+        // Always display all four Presidential Board positions, even when vacant.
+        const presidentialRanks = ["Store Chairman", "Vice Chairperson", "President", "Vice President"];
+        fields = presidentialRanks.map(rankName => {
+          const matchingRoles = [...byRole.values()].filter(entry =>
+            normalizeRole(entry.role.name) === normalizeRole(rankName)
+          );
+          const roleMembers = [...new Map(matchingRoles.flatMap(entry => entry.members).map(member => [member.id, member])).values()]
             .sort((a, b) => a.displayName.localeCompare(b.displayName));
           return {
-            name: `✦ ${clean(role.name, 70)}  ·  ${sorted.length}`,
-            value: sorted.map(member => `▸ <@${member.id}>`).join("\n").slice(0, 1024) || "_No members assigned._",
+            name: `✦ ${rankName}  ·  ${roleMembers.length}`,
+            value: roleMembers.length ? roleMembers.map(member => `▸ <@${member.id}>`).join("\n").slice(0, 1024) : "_Vacant — no members assigned._",
             inline: false
           };
         });
+      } else {
+        fields = [...byRole.values()]
+          .sort((a, b) => b.role.position - a.role.position)
+          .map(({ role, members: roleMembers }) => {
+            const sorted = [...new Map(roleMembers.map(member => [member.id, member])).values()]
+              .sort((a, b) => a.displayName.localeCompare(b.displayName));
+            return {
+              name: `✦ ${clean(role.name, 70)}  ·  ${sorted.length}`,
+              value: sorted.map(member => `▸ <@${member.id}>`).join("\n").slice(0, 1024) || "_No members assigned._",
+              inline: false
+            };
+          });
+      }
 
       if (fields.length) {
         const embed = {

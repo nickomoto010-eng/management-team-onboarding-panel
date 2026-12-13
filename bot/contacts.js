@@ -4,17 +4,21 @@ const fs = require("node:fs");
 const path = require("node:path");
 const sharp = require("sharp");
 
+function normalizeRole(value) {
+  return String(value || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/\\s+/g, " ");
+}
+
 function clean(value, max = 80) {
   return String(value || "").replace(/[`*_~|]/g, "").slice(0, max);
 }
 
 const ROLE_CATEGORIES = [
-  { key: "presidential", title: "👑 Presidential Board", color: 0xF1C40F, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/presidential.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/presidential.svg", match: n => /^(store )?(chairman|vice chairman|president|vice president)$/.test(n) },
-  { key: "chief", title: "🏛️ Chief Board", color: 0xE74C3C, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/chief.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/chief.svg", match: n => /^(ceo|coo|cao|chief executive officer|chief operating officer|chief administrative officer)$/.test(n) },
-  { key: "executive", title: "💼 Executive Team", color: 0x9B59B6, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/executive.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/executive.svg", match: n => /board of executives|executive director|senior executive|store executive/.test(n) },
-  { key: "staffing", title: "👥 Staffing Department", color: 0x3498DB, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/staffing.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/staffing.svg", match: n => /staffing lead|staffing co-lead|staffing department/.test(n) },
-  { key: "relations", title: "📣 Public Relations Department", color: 0xE84393, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/relations.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/relations.svg", match: n => /public relations lead|public relations co-lead|public relations department/.test(n) },
-  { key: "engineering", title: "🛠️ Development & Engineering Division", color: 0x16A085, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/engineering.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/engineering.svg", match: n => /head of engineers|head engineer|server engineer|engineer/.test(n) }
+  { key: "presidential", title: "👑 Presidential Board", color: 0xF1C40F, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/presidential.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/presidential.svg", match: n => /^(store )?(chairman|vice chairman|president|vice president)$/.test(normalizeRole(n)) || /presidential board|presidential team/.test(normalizeRole(n)) },
+  { key: "chief", title: "🏛️ Chief Board", color: 0xE74C3C, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/chief.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/chief.svg", match: n => /^(ceo|coo|cao|chief executive officer|chief operating officer|chief administrative officer)$/.test(normalizeRole(n)) },
+  { key: "executive", title: "💼 Executive Team", color: 0x9B59B6, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/executive.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/executive.svg", match: n => /board of executives|executive director|senior executive|store executive/.test(normalizeRole(n)) },
+  { key: "staffing", title: "👥 Staffing Department", color: 0x3498DB, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/staffing.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/staffing.svg", match: n => /staffing lead|staffing co lead|staffing department/.test(normalizeRole(n)) },
+  { key: "relations", title: "📣 Public Relations Department", color: 0xE84393, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/relations.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/relations.svg", match: n => /public relations lead|public relations co lead|public relations department/.test(normalizeRole(n)) },
+  { key: "engineering", title: "🛠️ Development & Engineering Division", color: 0x16A085, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/engineering.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/engineering.svg", match: n => /head of engineers|head engineer|server engineer|engineer/.test(normalizeRole(n)) }
 ];
 
 function createContactSync({ client, supabase }) {
@@ -45,7 +49,7 @@ function createContactSync({ client, supabase }) {
       const byRole = new Map();
       for (const member of members) {
         const roles = [...member.roles.cache.values()]
-          .filter(role => role.id !== member.guild.id && category.match(role.name.trim().toLowerCase()));
+          .filter(role => role.id !== member.guild.id && category.match(role.name));
 
         // Engineering roles are hierarchical: show exactly one, highest-priority role per member.
         const selectedRoles = category.key === "engineering"
@@ -79,7 +83,6 @@ function createContactSync({ client, supabase }) {
           title: category.title,
           description: "━━━━━━━━━━━━━━━━━━━━\n**RANDOM SUPERMARKET • STAFF DIRECTORY**\n━━━━━━━━━━━━━━━━━━━━",
           fields: fields.slice(0, 25),
-          thumbnail: { url: `attachment://${imageNames[category.key].icon}` },
           image: { url: `attachment://${imageNames[category.key].banner}` },
           footer: { text: "Live Discord role directory • Updated automatically" },
           timestamp: checkedAt
@@ -118,8 +121,20 @@ function createContactSync({ client, supabase }) {
         const message = await savedChannel.messages.fetch(state.message_id).catch(() => null);
         if (message) {
           // Discord permits at most 10 embeds per message.
-          await message.edit({ embeds: embeds.slice(0, 10), files });
-          return { channelId: savedChannel.id, recreated: false };
+          try {
+            await message.edit({ embeds: embeds.slice(0, 10), files });
+            return { channelId: savedChannel.id, recreated: false };
+          } catch (editError) {
+            console.error("Could not edit saved contact message; creating a replacement:", editError);
+            const replacement = await savedChannel.send({ embeds: embeds.slice(0, 10), files });
+            const { error: replaceError } = await supabase.from("contact_sync_state").upsert({
+              guild_id: guildId, channel_id: savedChannel.id, message_id: replacement.id,
+              group_id: "discord-roles", updated_at: new Date().toISOString()
+            }, { onConflict: "guild_id" });
+            if (replaceError) throw replaceError;
+            await message.delete().catch(() => null);
+            return { channelId: savedChannel.id, recreated: true };
+          }
         }
       }
       const target = savedChannel?.isTextBased() ? savedChannel : channel;

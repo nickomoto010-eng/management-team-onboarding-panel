@@ -5,12 +5,12 @@ function clean(value, max = 80) {
 }
 
 const ROLE_CATEGORIES = [
-  { key: "presidential", title: "👑 Presidential Board", color: 0xF1C40F, match: n => /^(store )?(chairman|vice chairman|president|vice president)$/.test(n) },
-  { key: "chief", title: "🏛️ Chief Board", color: 0xE74C3C, match: n => /^(ceo|coo|cao|chief executive officer|chief operating officer|chief administrative officer)$/.test(n) },
-  { key: "executive", title: "💼 Executive Team", color: 0x9B59B6, match: n => /board of executives|executive director|senior executive|store executive/.test(n) },
-  { key: "staffing", title: "👥 Staffing Department", color: 0x3498DB, match: n => /staffing lead|staffing co-lead|staffing department/.test(n) },
-  { key: "relations", title: "📣 Public Relations Department", color: 0xE84393, match: n => /public relations lead|public relations co-lead|public relations department/.test(n) },
-  { key: "engineering", title: "🛠️ Development & Engineering Division", color: 0x16A085, match: n => /head of engineers|head engineer|server engineer|engineer/.test(n) }
+  { key: "presidential", title: "👑 Presidential Board", color: 0xF1C40F, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/presidential.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/presidential.svg", match: n => /^(store )?(chairman|vice chairman|president|vice president)$/.test(n) },
+  { key: "chief", title: "🏛️ Chief Board", color: 0xE74C3C, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/chief.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/chief.svg", match: n => /^(ceo|coo|cao|chief executive officer|chief operating officer|chief administrative officer)$/.test(n) },
+  { key: "executive", title: "💼 Executive Team", color: 0x9B59B6, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/executive.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/executive.svg", match: n => /board of executives|executive director|senior executive|store executive/.test(n) },
+  { key: "staffing", title: "👥 Staffing Department", color: 0x3498DB, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/staffing.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/staffing.svg", match: n => /staffing lead|staffing co-lead|staffing department/.test(n) },
+  { key: "relations", title: "📣 Public Relations Department", color: 0xE84393, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/relations.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/relations.svg", match: n => /public relations lead|public relations co-lead|public relations department/.test(n) },
+  { key: "engineering", title: "🛠️ Development & Engineering Division", color: 0x16A085, banner: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/contact-banners/engineering.svg", icon: "https://raw.githubusercontent.com/nickomoto010-eng/management-team-onboarding-panel/main/bot/assets/rank-icons/engineering.svg", match: n => /head of engineers|head engineer|server engineer|engineer/.test(n) }
 ];
 
 function createContactSync({ client, supabase }) {
@@ -59,6 +59,8 @@ function createContactSync({ client, supabase }) {
           title: category.title,
           description: "━━━━━━━━━━━━━━━━━━━━\n**RANDOM SUPERMARKET • STAFF DIRECTORY**\n━━━━━━━━━━━━━━━━━━━━",
           fields: fields.slice(0, 25),
+          thumbnail: { url: category.icon },
+          image: { url: category.banner },
           footer: { text: "Live Discord role directory • Updated automatically" },
           timestamp: checkedAt
         };

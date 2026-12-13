@@ -29,3 +29,15 @@ Each type JSON object uses: `id`, `name`, `button`, `emoji`, `color` (blue/green
 
 ## Required environment variables
 See the root `.env.example`. Do not share the bot token in chat or commit it to GitHub.
+
+
+## Live Roblox Contact Information Hub
+- `/synccontacts` is Presidential+ only and publishes/updates the directory in the channel where it is first run.
+- The bot stores the channel and message IDs in Supabase and edits that same message on later checks. If the message is deleted, the next sync recreates it in the saved channel.
+- The bot polls the Roblox group every 5 minutes by default (`CONTACT_SYNC_INTERVAL_MS` can change this; minimum 60 seconds), updates rank names and directory membership, and detects promotions/demotions.
+- The first snapshot is a baseline; DMs are sent only for rank changes detected after that baseline.
+- Members can link Discord to Roblox with `/link-roblox username`, place the one-time code in their Roblox profile description, and run `/verify-roblox-link`. This ownership check is required before rank-change DMs are sent.
+- Department sections are inferred from Roblox group rank names. Rename Roblox roles to include department/leadership terms (for example Staffing, Public Relations, Engineer, Executive, President) for automatic categorization.
+- Run `database/contact-sync.sql` in Supabase SQL Editor before using these commands.
+- Optional environment variables: `ROBLOX_GROUP_ID=188626462`, `CONTACT_SYNC_INTERVAL_MS=300000`.
+- The bot needs View Channel, Send Messages, Embed Links, Read Message History, and Use Application Commands in the chosen channel. The bot must have DMs enabled by the recipient; Discord may block DMs.

@@ -159,7 +159,7 @@ function createContactSync({ client, supabase }) {
       const sent = await target.send({ embeds: embeds.slice(0, 10), files });
       const { error: saveError } = await supabase.from("contact_sync_state").upsert({
         guild_id: guildId, channel_id: target.id, message_id: sent.id,
-        group_id: "discord-roles", updated_at: new Date().toISOString()
+        roblox_group_id: "188626462", last_synced_at: new Date().toISOString()
       }, { onConflict: "guild_id" });
       if (saveError) throw saveError;
       return { channelId: target.id, recreated: true };
@@ -167,7 +167,7 @@ function createContactSync({ client, supabase }) {
     const sent = await channel.send({ embeds: embeds.slice(0, 10), files });
     const { error: saveError } = await supabase.from("contact_sync_state").upsert({
       guild_id: guildId, channel_id: channel.id, message_id: sent.id,
-      group_id: "discord-roles", updated_at: new Date().toISOString()
+      roblox_group_id: "188626462", last_synced_at: new Date().toISOString()
     }, { onConflict: "guild_id" });
     if (saveError) throw saveError;
     return { channelId: channel.id, recreated: true };

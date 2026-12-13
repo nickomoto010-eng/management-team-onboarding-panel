@@ -5,6 +5,7 @@ const {
 } = require("discord.js");
 const { createClient } = require("@supabase/supabase-js");
 const WebSocket = require("ws");
+const { createContactSync } = require("./contacts");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -16,11 +17,16 @@ const PRESIDENTIAL_ROLE_IDS = csv(process.env.PRESIDENTIAL_ROLE_IDS);
 const CLAIM_ROLE_IDS = [...new Set([...PRESIDENTIAL_ROLE_IDS, ...csv(process.env.CLAIM_ROLE_IDS)])];
 const LOG_CHANNEL_ID = process.env.SUPPORT_LOG_CHANNEL_ID || "";
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] });
+const contacts = createContactSync({ client, supabase, isPresidential, groupId: process.env.ROBLOX_GROUP_ID || "188626462" });
 
 const commands = [
   new SlashCommandBuilder().setName("publish-ticket-panel").setDescription("Publish a configured Random Supermarket ticket panel")
     .addStringOption(o => o.setName("panel_id").setDescription("Panel ID from the support dashboard").setRequired(true)),
-  new SlashCommandBuilder().setName("support-bot-status").setDescription("Check the support bot connection")
+  new SlashCommandBuilder().setName("support-bot-status").setDescription("Check the support bot connection"),
+  new SlashCommandBuilder().setName("synccontacts").setDescription("Create or refresh the live Roblox Contact Information Hub"),
+  new SlashCommandBuilder().setName("link-roblox").setDescription("Start linking your Roblox account for rank-change DMs")
+    .addStringOption(o => o.setName("username").setDescription("Your exact Roblox username").setRequired(true)),
+  new SlashCommandBuilder().setName("verify-roblox-link").setDescription("Verify your Roblox account link using the code from /link-roblox")
 ].map(x => x.toJSON());
 
 function isPresidential(member) {
@@ -152,12 +158,19 @@ client.once(Events.ClientReady, async ready => {
     const rest = new REST({ version: "10" }).setToken(process.env.DISCORD_BOT_TOKEN);
     await rest.put(Routes.applicationGuildCommands(process.env.DISCORD_CLIENT_ID, process.env.DISCORD_GUILD_ID), { body: commands });
     console.log("Guild slash commands registered.");
+    contacts.startPolling();
   } catch (error) { console.error("Slash command registration failed:", error); }
 });
 client.on(Events.InteractionCreate, async interaction => {
   try {
     if (interaction.isChatInputCommand()) {
       if (interaction.commandName === "support-bot-status") return interaction.reply({ content: "🟢 Random Supermarket Support bot is online.", ephemeral: true });
+      if (interaction.commandName === "synccontacts") {
+        if (!isPresidential(interaction.member)) return interaction.reply({ content: "Only Presidential+ can set up or sync the Contact Information Hub.", ephemeral: true });
+        return contacts.syncInChannel(interaction);
+      }
+      if (interaction.commandName === "link-roblox") return contacts.beginLink(interaction, interaction.options.getString("username", true));
+      if (interaction.commandName === "verify-roblox-link") return contacts.verifyLink(interaction);
       if (interaction.commandName === "publish-ticket-panel") {
         if (!isPresidential(interaction.member)) return interaction.reply({ content: "Only Presidential+ can publish ticket panels.", ephemeral: true });
         return publishPanel(interaction, interaction.options.getString("panel_id", true));

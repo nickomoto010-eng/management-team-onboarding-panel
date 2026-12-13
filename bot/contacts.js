@@ -84,7 +84,8 @@ function makeContactEmbeds(members, checkedAt, groupId) {
       timestamp: checkedAt
     });
   }
-  chunks[0].description += `\n\n**Group:** [Staffing Department](https://www.roblox.com/communities/${groupId}/#!/about)\n**Members listed:** ${members.length}`;
+  const leadershipCount = members.filter(m => categoryFor(m.roleName)).length;
+  chunks[0].description += `\n\n**Group:** [Staffing Department](https://www.roblox.com/communities/${groupId}/#!/about)\n**Leadership members listed:** ${leadershipCount}`;
   return chunks;
 }
 

@@ -35,12 +35,12 @@ function createContactSync({ client, supabase }) {
     const imageNames = { header: "contact-information-header.png", headerLogo: "presidential-logo.png" };
     const headerPath = path.join(__dirname, "assets", "contact-banners", "contact-header.svg");
     const presidentialLogoPath = path.join(__dirname, "assets", "rank-icons", "presidential.svg");
-    const [headerPng, headerLogoPng] = await Promise.all([
+    const [headerBase, headerLogo] = await Promise.all([
       sharp(fs.readFileSync(headerPath)).png().toBuffer(),
-      sharp(fs.readFileSync(presidentialLogoPath)).png().toBuffer()
+      sharp(fs.readFileSync(presidentialLogoPath)).resize(220, 220, { fit: "contain" }).png().toBuffer()
     ]);
+    const headerPng = await sharp(headerBase).composite([{ input: headerLogo, top: 100, left: 1080 }]).png().toBuffer();
     files.push({ attachment: headerPng, name: imageNames.header });
-    files.push({ attachment: headerLogoPng, name: imageNames.headerLogo });
 
     for (const category of ROLE_CATEGORIES) {
       const bannerName = `${category.key}-banner.png`;
@@ -51,9 +51,10 @@ function createContactSync({ client, supabase }) {
         sharp(fs.readFileSync(bannerPath)).png().toBuffer(),
         sharp(fs.readFileSync(iconPath)).png().toBuffer()
       ]);
-      files.push({ attachment: banner, name: bannerName });
-      files.push({ attachment: icon, name: iconName });
-      imageNames[category.key] = { banner: bannerName, icon: iconName };
+      const logo = await sharp(icon).resize(220, 220, { fit: "contain" }).png().toBuffer();
+      const combinedBanner = await sharp(banner).composite([{ input: logo, gravity: "northeast", top: 35, left: 0 }]).png().toBuffer();
+      files.push({ attachment: combinedBanner, name: bannerName });
+      imageNames[category.key] = { banner: bannerName, icon: bannerName };
     }
     const sections = [];
     for (const category of ROLE_CATEGORIES) {
@@ -134,7 +135,7 @@ function createContactSync({ client, supabase }) {
       color: 0x1685D5,
       title: "🛒 RANDOM SUPERMARKET CONTACT INFORMATION",
       description: "**OFFICIAL STAFF DIRECTORY**\nWelcome to the Random Supermarket Contact Information Hub. Find our leadership and department teams below.\n\n🔄 Automatically refreshed every 5 minutes\n🏷️ Positions are determined by Discord server roles.",
-      thumbnail: { url: `attachment://${imageNames.headerLogo}` },
+      thumbnail: { url: `attachment://${imageNames.header}` },
       image: { url: `attachment://${imageNames.header}` },
       footer: { text: "Random Supermarket • Staff Services" },
       timestamp: checkedAt

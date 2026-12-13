@@ -27,12 +27,12 @@ const commands = [
 ].map(x => x.toJSON());
 
 async function isPresidential(interaction) {
-  const names = ["store chairman", "vice chairman", "president", "vice president"];
-  // Fetch the full GuildMember: interaction.member can be a raw API object
-  // whose roles are IDs rather than a Discord.js role cache.
-  const member = await interaction.guild.members.fetch(interaction.user.id);
+  // Fetch fresh server roles instead of relying on the partial interaction payload.
+  const member = await interaction.guild.members.fetch({ user: interaction.user.id, force: true });
+  const presidentialName = /president|chairman/i;
   return member.roles.cache.some(role =>
-    PRESIDENTIAL_ROLE_IDS.includes(role.id) || names.includes(String(role.name || "").trim().toLowerCase())
+    PRESIDENTIAL_ROLE_IDS.includes(role.id) ||
+    presidentialName.test(String(role.name || ""))
   );
 }
 function canClaim(member) {
@@ -169,7 +169,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.isChatInputCommand()) {
       if (interaction.commandName === "support-bot-status") return interaction.reply({ content: "🟢 Random Supermarket Support bot is online.", ephemeral: true });
       if (interaction.commandName === "synccontacts") {
-        if (!(await isPresidential(interaction))) return interaction.reply({ content: "You need a Presidential Discord role (Store Chairman, Vice Chairman, President, or Vice President) to use this command.", ephemeral: true });
+        if (!(await isPresidential(interaction))) return interaction.reply({ content: "I could not detect a Presidential role on your Discord server account. Your role name must contain President or Chairman, or its role ID must be configured in PRESIDENTIAL_ROLE_IDS. Please check that the role is assigned to you in this server.", ephemeral: true });
         return contacts.syncInChannel(interaction);
       }
       if (interaction.commandName === "publish-ticket-panel") {

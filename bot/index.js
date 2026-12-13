@@ -158,8 +158,8 @@ client.once(Events.ClientReady, async ready => {
     const rest = new REST({ version: "10" }).setToken(process.env.DISCORD_BOT_TOKEN);
     await rest.put(Routes.applicationGuildCommands(process.env.DISCORD_CLIENT_ID, process.env.DISCORD_GUILD_ID), { body: commands });
     console.log("Guild slash commands registered.");
-    contacts.startPolling();
   } catch (error) { console.error("Slash command registration failed:", error); }
+  contacts.startPolling();
 });
 client.on(Events.InteractionCreate, async interaction => {
   try {
